@@ -8,6 +8,7 @@ on:
       - "**/CMakeLists.txt"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
+  pull_request:
 
 # avoid wasted runs
 concurrency:
@@ -38,9 +39,13 @@ jobs:
       run: brew install open-mpi
 
     - &checkout
-       uses: actions/checkout@v6
+       uses: actions/checkout@v7
 
-    - run: cmake --workflow default
+    - name: Static build
+      run: cmake --workflow default
+
+    - name: Shared build
+      run: cmake --workflow shared
 
   int64:
     runs-on: ubuntu-latest
@@ -50,4 +55,5 @@ jobs:
     - *mpi-linux
     - *checkout
 
-    - run: cmake --workflow int64
+    - name: Int64 build
+      run: cmake --workflow int64

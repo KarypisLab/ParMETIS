@@ -1,10 +1,15 @@
-cmake_minimum_required(VERSION 3.21...4.3)
+cmake_minimum_required(VERSION 3.25...4.5)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT DEFINED ENV{CMAKE_BUILD_TYPE})
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Debug or Release")
 endif()
 
-project(PARMETIS LANGUAGES C VERSION 1.0.0)
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.3)
+  # https://spdx.github.io/spdx-spec/v3.0.1/annexes/spdx-license-expressions/
+  set(_spdx_license SPDX_LICENSE "LicenseRef-parmetis-proprietary-license")
+endif()
+
+project(PARMETIS LANGUAGES C VERSION 1.0.0 ${_spdx_license})
 
 # --- need METIS first
 include(GNUInstallDirs)
@@ -16,7 +21,8 @@ endif()
 
 message(STATUS "${PROJECT_NAME} ${PROJECT_VERSION} CMake ${CMAKE_VERSION} install prefix ${CMAKE_INSTALL_PREFIX}")
 
-set(metis_url "https://github.com/scivision/METIS/archive/456244e99d7f0027706033d18bc1b3424d3507cc.tar.gz")
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/cmake/libraries.json _json)
+string(JSON metis_url GET "${_json}" "metis")
 FetchContent_Declare(METIS URL ${metis_url})
 FetchContent_MakeAvailable(METIS)
 
@@ -29,7 +35,7 @@ add_compile_definitions(
 
 find_package(MPI REQUIRED)
 
-include(./conf/gkbuild.cmake)
+include(${metis_SOURCE_DIR}/conf/gkbuild.cmake)
 
 install(FILES include/parmetis.h TYPE INCLUDE)
 
@@ -40,9 +46,10 @@ $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(parmetis PRIVATE MPI::MPI_C METIS::METIS)
 
-if(SHARED)
-  target_link_libraries(parmetis PRIVATE metis GKlib)
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.1)
+  set_target_properties(parmetis PROPERTIES SPDX_LICENSE "LicenseRef-parmetis-proprietary-license")
 endif()
+
 
 add_library(PARMETIS::PARMETIS ALIAS parmetis)
 
