@@ -17,7 +17,7 @@
 #include <mpi.h>
 #include <metis.h>
 
-#ifndef _MSC_VER
+#if !defined(_MSC_VER) && !defined(__cdecl)
 #define __cdecl
 #endif
 
