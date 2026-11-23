@@ -8,7 +8,7 @@
   "generator": "Ninja",
   "installDir": "${fileDir}/build/local",
   "cacheVariables": {
-    "METIS_BUILD_TESTING": true,
+    "PARMETIS_BUILD_TESTING": true,
     "CMAKE_BUILD_TYPE": "Release",
     "REALTYPEWIDTH": "32",
     "IDXTYPEWIDTH": "32"
@@ -16,12 +16,14 @@
 },
 {
   "name": "shared", "inherits": "default",
+  "binaryDir": "build-${presetName}",
   "cacheVariables": {
     "BUILD_SHARED_LIBS": true
   }
 },
 {
   "name": "int64", "inherits": "default",
+  "binaryDir": "build-${presetName}",
   "cacheVariables": {
     "IDXTYPEWIDTH": "64"
   }

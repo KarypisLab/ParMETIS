@@ -11,7 +11,9 @@ endif()
 
 project(PARMETIS LANGUAGES C VERSION 1.0.0 ${_spdx_license})
 
-# --- need METIS first
+option(PARMETIS_BUILD_TESTING "Build ParMETIS tests")
+
+# --- need METIS
 include(GNUInstallDirs)
 include(FetchContent)
 
@@ -40,6 +42,7 @@ include(${metis_SOURCE_DIR}/conf/gkbuild.cmake)
 install(FILES include/parmetis.h TYPE INCLUDE)
 
 add_library(parmetis)
+set_target_properties(parmetis PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 target_include_directories(parmetis PUBLIC
 "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include;${PROJECT_SOURCE_DIR}/libparmetis;${metis_BINARY_DIR}>"
 $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -56,10 +59,12 @@ add_library(PARMETIS::PARMETIS ALIAS parmetis)
 install(TARGETS parmetis EXPORT ${PROJECT_NAME}-targets)
 
 add_subdirectory(libparmetis)
-add_subdirectory(programs)
 
-# This is for testing during development and is not being distributed
-#add_subdirectory(test)
+if(PARMETIS_BUILD_TESTING)
+  enable_testing()
+endif()
+
+add_subdirectory(programs)
 
 include(cmake/install.cmake)
 
