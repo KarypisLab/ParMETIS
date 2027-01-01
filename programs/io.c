@@ -21,7 +21,7 @@
 void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
 {
   idx_t i, k, l, pe;
-  idx_t npes, mype, ier;
+  idx_t npes, mype, ier, gier;
   idx_t gnvtxs, nvtxs, your_nvtxs, your_nedges, gnedges;
   idx_t maxnvtxs = -1, maxnedges = -1;
   idx_t readew = -1, readvw = -1, dummy, edge;
@@ -105,6 +105,20 @@ void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
     exit(-1);
   }
 
+  /* Reject headers whose vertex-weight arrays do not fit in idx_t. Every
+     processor evaluates this test on the same values, so they all exit. */
+  for (maxnvtxs=0, i=0; i<npes; i++)
+    maxnvtxs = gk_max(maxnvtxs, vtxdist[i+1]-vtxdist[i]);
+
+  if (ncon < 1 || nobj < 1 || maxnvtxs == IDX_MAX || maxnvtxs > IDX_MAX/ncon) {
+    if (mype == npes-1)
+      printf("ncon:%"PRIDX" or nobj:%"PRIDX" is not positive, or the product of ncon "
+             "with the %"PRIDX" vertices of a processor does not fit in idx_t.  "
+             "Exiting...\n", ncon, nobj, maxnvtxs);
+    gkMPI_Finalize();
+    exit(-1);
+  }
+
 
   graph->gnvtxs = vtxdist[npes];
   nvtxs = graph->nvtxs = vtxdist[mype+1]-vtxdist[mype];
@@ -115,10 +129,6 @@ void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
   /* Go through first time and generate xadj */
   /*******************************************/
   if (mype == npes-1) {
-    maxnvtxs = vtxdist[1];
-    for (i=1; i<npes; i++) 
-      maxnvtxs = (maxnvtxs < vtxdist[i+1]-vtxdist[i] ? vtxdist[i+1]-vtxdist[i] : maxnvtxs);
-
     your_xadj = imalloc(maxnvtxs+1, "your_xadj");
     your_vwgt = ismalloc(maxnvtxs*ncon, 1, "your_vwgt");
 
@@ -178,6 +188,18 @@ void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
   else {
     gkMPI_Recv((void *)xadj, nvtxs+1, IDX_T, npes-1, 0, comm, &stat);
     gkMPI_Recv((void *)vwgt, nvtxs*ncon, IDX_T, npes-1, 1, comm, &stat);
+  }
+
+  /* Reject edge-weight arrays that do not fit in idx_t. The reduction makes
+     every processor take the same decision. */
+  ier = (xadj[nvtxs] > IDX_MAX/nobj ? 1 : 0);
+  gkMPI_Allreduce((void *)&ier, (void *)&gier, 1, IDX_T, MPI_MAX, comm);
+  if (gier > 0) {
+    if (mype == npes-1)
+      printf("The product of nobj:%"PRIDX" with the number of edges of a processor "
+             "does not fit in idx_t.  Exiting...\n", nobj);
+    gkMPI_Finalize();
+    exit(-1);
   }
 
   graph->nedges = xadj[nvtxs];
