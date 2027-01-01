@@ -83,6 +83,7 @@ The widths of `idx_t` and `real_t` are those of the installed METIS; set them wi
     debug=1         - Enable debugging support [off by default]
     assert=1        - Enable asserts [off by default]
     assert2=1       - Enable very expensive asserts [off by default]
+    gprof=1         - Compile with -pg in place of -O3, for profiling with gprof [off by default]
 
 ### Other make commands
 

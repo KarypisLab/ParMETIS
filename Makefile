@@ -4,6 +4,7 @@ gdb        = not-set
 assert     = not-set
 assert2    = not-set
 debug      = not-set
+gprof      = not-set
 openmp     = not-set
 native     = not-set
 shared     = not-set
@@ -44,6 +45,9 @@ endif
 ifneq ($(debug), not-set)
     CONFIG_FLAGS += -DDEBUG=$(debug)
 endif
+ifneq ($(gprof), not-set)
+    CONFIG_FLAGS += -DGPROF=$(gprof)
+endif
 ifneq ($(openmp), not-set)
     CONFIG_FLAGS += -DOPENMP=$(openmp)
 endif
@@ -51,7 +55,7 @@ ifneq ($(native), not-set)
     CONFIG_FLAGS += -DNATIVE=$(native)
 endif
 ifneq ($(shared), not-set)
-    CONFIG_FLAGS += -DSHARED=1
+    CONFIG_FLAGS += -DSHARED=$(shared)
 endif
 ifneq ($(cc), not-set)
     CONFIG_FLAGS += -DCMAKE_C_COMPILER=$(cc)
@@ -99,6 +103,7 @@ help:
 	@echo "  debug=1            Compile with -Og in place of -O3, and with -DDEBUG"
 	@echo "  assert=1           Enable the assertions"
 	@echo "  assert2=1          Enable the additional, very expensive assertions"
+	@echo "  gprof=1            Compile with -pg in place of -O3, for gprof"
 	@echo ""
 	@echo "Example:"
 	@echo "  make config cc=mpicc prefix=~/local shared=1"
