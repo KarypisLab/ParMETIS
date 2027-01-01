@@ -931,6 +931,7 @@ void ParallelReadMesh(mesh_t *mesh, char *filename, MPI_Comm comm)
     line = gk_cmalloc(MAXLINE+1, "line");
 
     while (fgets(line, MAXLINE, fpin) && line[0] == '%');
+    gnelms = etype = 0;
     sscanf(line, "%"PRIDX" %"PRIDX"", &gnelms, &etype);
 
     /* Construct elmdist and send it to all the processors */
@@ -955,6 +956,24 @@ void ParallelReadMesh(mesh_t *mesh, char *filename, MPI_Comm comm)
 
   MPI_Bcast((void *)(&etype), 1, IDX_T, npes-1, comm);
 
+  /* Reject headers whose element type is unknown or whose element array does
+     not fit in idx_t. Every processor evaluates this test on the same values,
+     so they all exit. */
+  for (maxnelms=0, i=0; i<npes; i++)
+    maxnelms = gk_max(maxnelms, elmdist[i+1]-elmdist[i]);
+
+  if (etype < 1 || etype > 4 || maxnelms > IDX_MAX/esizes[etype]) {
+    if (mype == npes-1) {
+      if (etype < 1 || etype > 4)
+        printf("etype:%"PRIDX" is not one of 1, 2, 3, 4.  Exiting...\n", etype);
+      else
+        printf("The %"PRIDX" elements of a processor times the %"PRIDX" nodes per "
+               "element do not fit in idx_t.  Exiting...\n", maxnelms, esizes[etype]);
+    }
+    MPI_Finalize();
+    exit(-1);
+  }
+
   gnelms = mesh->gnelms = elmdist[npes];
   nelms = mesh->nelms = elmdist[mype+1]-elmdist[mype];
   mesh->etype = etype;
@@ -964,12 +983,6 @@ void ParallelReadMesh(mesh_t *mesh, char *filename, MPI_Comm comm)
   elements = mesh->elements = imalloc(nelms*esize, "ParallelReadMesh: elements");
 
   if (mype == npes-1) {
-    maxnelms = 0;
-    for (i=0; i<npes; i++) {
-      maxnelms = (maxnelms > elmdist[i+1]-elmdist[i]) ?
-      maxnelms : elmdist[i+1]-elmdist[i];
-    }
-
     your_elements = imalloc(maxnelms*esize, "your_elements");
 
     for (pe=0; pe<npes; pe++) {
