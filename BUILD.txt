@@ -14,7 +14,14 @@ example:
 
      $ make config shared=1 
 
-would configure ParMETIS to be built as a shared library.
+would configure ParMETIS to be built as a shared library. To print every
+option that make config accepts, run
+
+     $ make config help
+
+This command only prints the list; it does not configure the build and it
+leaves an existing build directory untouched. 'make help' prints the same
+list.
 
 Common configuration options are:
   cc=[compiler]     - The C compiler to use [default is mpicc]
@@ -54,6 +61,9 @@ will cause ParMETIS to be installed in ~/myroot/ when make install is run.
 
 Other make commands
 -------------------
+   $ make help
+          Prints the options that 'make config' accepts.
+
    $ make uninstall 
           Removes all files installed by 'make install'.
    
