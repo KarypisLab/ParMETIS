@@ -16,6 +16,30 @@
 #define	MAXLINE	64*1024*1024
 
 /*************************************************************************
+* This function reports an error in the graph file and ends the run. It is
+* called from the loops of ParallelReadGraph() that only the processor
+* that reads the file executes. The other processors are blocked in a
+* receive at that point and cannot take part in an MPI_Finalize(), so
+* MPI_Abort() is used to end all of them. It is called on MPI_COMM_WORLD
+* and not on the communicator of the caller: with MPICH, the abort of a
+* duplicated communicator waits for the other processors to acknowledge
+* it, and a processor that is inside a collective operation never does.
+**************************************************************************/
+static void ReadGraphAbort(char *f_str, ...)
+{
+  va_list argp;
+
+  va_start(argp, f_str);
+  vprintf(f_str, argp);
+  va_end(argp);
+  fflush(stdout);
+
+  MPI_Abort(MPI_COMM_WORLD, 1);
+  exit(1);
+}
+
+
+/*************************************************************************
 * This function reads the CSR matrix
 **************************************************************************/
 void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
@@ -139,7 +163,14 @@ void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
       for (i=0; i<your_nvtxs; i++) {
         your_nedges = 0;
 
-        while (fgets(line, MAXLINE, fpin) && line[0] == '%'); /* skip lines with '#' */
+        /* skip the comment lines. A file that ends here has fewer vertex
+           lines than its header declares; without this test the previous
+           line would be parsed again as the line of this vertex. */
+        do {
+          if (fgets(line, MAXLINE, fpin) == NULL)
+            ReadGraphAbort("The file %s ends before the line of vertex %"PRIDX".  "
+                "Exiting...\n", filename, vtxdist[pe]+i+1);
+        } while (line[0] == '%');
         oldstr = line;
         newstr = NULL;
 
@@ -156,6 +187,14 @@ void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
 
           if (edge < 0)
             break;
+
+          /* The library uses every neighbor as a global vertex number, so
+             one above the number of vertices is rejected here. The second
+             pass reads the same lines and does not repeat the test. */
+          if (edge >= vtxdist[npes])
+            ReadGraphAbort("Vertex %"PRIDX" of %s has neighbor %"PRIDX", which is "
+                "above the %"PRIDX" vertices of the graph.  Exiting...\n",
+                vtxdist[pe]+i+1, filename, edge+1, vtxdist[npes]);
 
           if (readew) {
             for (l=0; l<nobj; l++) {
@@ -235,7 +274,11 @@ void ParallelReadGraph(graph_t *graph, char *filename, MPI_Comm comm)
       your_nedges = 0;
 
       for (i=0; i<your_nvtxs; i++) {
-        while (fgets(line, MAXLINE, fpin) && line[0] == '%');
+        do {
+          if (fgets(line, MAXLINE, fpin) == NULL)
+            ReadGraphAbort("The file %s ends before the line of vertex %"PRIDX".  "
+                "Exiting...\n", filename, vtxdist[pe]+i+1);
+        } while (line[0] == '%');
         oldstr = line;
         newstr = NULL;
 
