@@ -9,6 +9,7 @@ option(ASSERT2 "additional assertions" OFF)
 option(DEBUG "add debugging support" OFF)
 option(GPROF "add gprof support" OFF)
 option(OPENMP "enable OpenMP support" OFF)
+option(NATIVE "enable native cpu optimizations" OFF)
 option(PCRE "enable PCRE support" OFF)
 option(GKREGEX "enable GKREGEX support" OFF)
 option(GKRAND "enable GKRAND support" OFF)
@@ -28,12 +29,17 @@ endif(CYGWIN)
 if(CMAKE_COMPILER_IS_GNUCC)
 # GCC opts.
   set(GK_COPTIONS "${GK_COPTIONS} -std=c99 -fno-strict-aliasing")
+# Native CPU optimizations are opt-in, because a binary that is compiled with
+# them can fail with an illegal instruction on a CPU other than the one that
+# built it.
+if(NATIVE)
 # -march=native is not a valid flag on PPC:
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "power|ppc|powerpc|ppc64|powerpc64" OR (APPLE AND CMAKE_OSX_ARCHITECTURES MATCHES "ppc|ppc64"))
   set(GK_COPTIONS "${GK_COPTIONS} -mtune=native")
 else()
   set(GK_COPTIONS "${GK_COPTIONS} -march=native")
 endif()
+endif(NATIVE)
   if(NOT MINGW)
       set(GK_COPTIONS "${GK_COPTIONS} -fPIC")
   endif(NOT MINGW)

@@ -5,6 +5,7 @@ assert     = not-set
 assert2    = not-set
 debug      = not-set
 openmp     = not-set
+native     = not-set
 shared     = not-set
 prefix     = $(HOME)/local
 gklib_path = $(HOME)/local
@@ -45,6 +46,9 @@ ifneq ($(debug), not-set)
 endif
 ifneq ($(openmp), not-set)
     CONFIG_FLAGS += -DOPENMP=$(openmp)
+endif
+ifneq ($(native), not-set)
+    CONFIG_FLAGS += -DNATIVE=$(native)
 endif
 ifneq ($(shared), not-set)
     CONFIG_FLAGS += -DSHARED=1

@@ -26,6 +26,11 @@ Common configuration options are:
   metis_path=[PATH] - Set the prefix where METIS is installed
                       [~/local by default]
   openmp=1          - Enable OpenMP support [off by default]
+  native=1          - Compile with -march=native (GCC only), which lets the
+                      compiler use every instruction of the CPU that builds
+                      the library. The binaries may then fail with an
+                      illegal-instruction error on a different CPU
+                      [off by default]
 
 Advanced debugging related options:
   gdb=1       - Build with support for GDB [off by default]
