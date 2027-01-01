@@ -499,7 +499,8 @@ real_t *ReadTestCoordinates(graph_t *graph, char *filename, idx_t *r_ndims,
 **************************************************************************/
 void ReadMetisGraph(char *filename, idx_t *r_nvtxs, idx_t **r_xadj, idx_t **r_adjncy)
 {
-  idx_t i, k, edge, nvtxs, nedges;
+  idx_t i, k, l, edge, nvtxs, nedges;
+  idx_t fmt, ncon, nobj, readew, readvw;
   idx_t *xadj, *adjncy;
   char *line, *oldstr, *newstr;
   FILE *fpin;
@@ -511,8 +512,24 @@ void ReadMetisGraph(char *filename, idx_t *r_nvtxs, idx_t **r_xadj, idx_t **r_ad
     exit(0);
   }
 
-  oldstr = fgets(line, MAXLINE, fpin);
-  sscanf(line, "%"PRIDX" %"PRIDX"", &nvtxs, &nedges);
+  /* The header is parsed as in ParallelReadGraph(). Its fmt, ncon, and nobj
+     fields tell which numbers of a vertex line are weights; this routine
+     returns only the adjacency structure, so it skips them. */
+  while (fgets(line, MAXLINE, fpin) && line[0] == '%');
+
+  nvtxs = nedges = -1;
+  fmt = ncon = nobj = 0;
+  sscanf(line, "%"PRIDX" %"PRIDX" %"PRIDX" %"PRIDX" %"PRIDX"",
+      &nvtxs, &nedges, &fmt, &ncon, &nobj);
+  readew = (fmt%10 > 0);
+  readvw = ((fmt/10)%10 > 0);
+  ncon   = (ncon == 0 ? 1 : ncon);
+  nobj   = (nobj == 0 ? 1 : nobj);
+
+  if (nvtxs < 0 || nvtxs == IDX_MAX || nedges < 0 || nedges > IDX_MAX/2)
+    errexit("ReadMetisGraph: The header of %s does not hold a valid number "
+            "of vertices and edges.\n", filename);
+
   nedges *=2;
 
   xadj = imalloc(nvtxs+1, "ReadGraph: xadj");
@@ -520,9 +537,20 @@ void ReadMetisGraph(char *filename, idx_t *r_nvtxs, idx_t **r_xadj, idx_t **r_ad
 
   /* Start reading the graph file */
   for (xadj[0]=0, k=0, i=0; i<nvtxs; i++) {
-    oldstr = fgets(line, MAXLINE, fpin);
+    do {
+      if (fgets(line, MAXLINE, fpin) == NULL)
+        errexit("ReadMetisGraph: %s ends before the line of vertex %"PRIDX".\n",
+            filename, i+1);
+    } while (line[0] == '%');
     oldstr = line;
     newstr = NULL;
+
+    if (readvw) {
+      for (l=0; l<ncon; l++) {
+        (void)strtoidx(oldstr, &newstr, 10);
+        oldstr = newstr;
+      }
+    }
 
     for (;;) {
       edge = strtoidx(oldstr, &newstr, 10) -1;
@@ -530,6 +558,23 @@ void ReadMetisGraph(char *filename, idx_t *r_nvtxs, idx_t **r_xadj, idx_t **r_ad
 
       if (edge < 0)
         break;
+
+      if (readew) {
+        for (l=0; l<nobj; l++) {
+          (void)strtoidx(oldstr, &newstr, 10);
+          oldstr = newstr;
+        }
+      }
+
+      /* adjncy has room for the number of entries that the header declares,
+         and the calling functions use each entry as an index into arrays
+         of nvtxs elements. */
+      if (k == nedges)
+        errexit("ReadMetisGraph: %s has more adjacency entries than the %"PRIDX
+                " that its header declares (vertex %"PRIDX").\n", filename, nedges, i+1);
+      if (edge >= nvtxs)
+        errexit("ReadMetisGraph: Vertex %"PRIDX" of %s has neighbor %"PRIDX
+                ", which is above the number of vertices.\n", i+1, filename, edge+1);
 
       adjncy[k++] = edge;
     } 
