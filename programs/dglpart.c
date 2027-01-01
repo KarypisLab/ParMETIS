@@ -744,6 +744,21 @@ graph_t *DistDGL_ReadGraph(char *fstem, MPI_Comm comm)
              are assigned to the partitions based on the dest-id; 
              i.e., each partition stores the incoming edges */
           sscanf(line, "%"SCIDX" %"SCIDX, &vv, &uu);
+
+          /* Both ids index vtxdist[] below, and the numbers derived from
+             them index the xadj of the processor that receives the edge.
+             MPI_Abort() is used because the other processors wait in a
+             reduction at this point. It is called on MPI_COMM_WORLD: with
+             MPICH, the abort of the duplicated communicator comm waits for
+             an acknowledgment that a processor inside a reduction never
+             sends. */
+          if (uu < 0 || uu >= gnvtxs || vv < 0 || vv >= gnvtxs) {
+            printf("ERROR: Edge (%"PRIDX", %"PRIDX") of '%s' has a node id "
+                "outside [0, %"PRIDX").\n", vv, uu, filename, gnvtxs);
+            fflush(stdout);
+            MPI_Abort(MPI_COMM_WORLD, 1);
+          }
+
           u = vtxdist[uu%npes] + uu/npes;
           v = vtxdist[vv%npes] + vv/npes;
 
@@ -1061,7 +1076,17 @@ graph_t *DistDGL_ReadGraph(char *fstem, MPI_Comm comm)
     }
   
     /* populate vwgt and create (vmptr, vmdata) */
-    ASSERT2(nvtxs == isum(nchunks, con_chunks_len, 1));
+    /* vmptr, vwgt, and vtype are sized below for nvtxs, which comes from
+       the stats file, and the loop stores one entry per node line that
+       this processor received. MPI_Abort() is called on MPI_COMM_WORLD
+       for the reason given at the test of the edge ids. */
+    if (nvtxs != isum(nchunks, con_chunks_len, 1)) {
+      printf("ERROR: [%03"PRIDX"] The nodes file gave this processor %"PRIDX
+          " lines, but the stats file implies %"PRIDX".\n", mype,
+          isum(nchunks, con_chunks_len, 1), nvtxs);
+      fflush(stdout);
+      MPI_Abort(MPI_COMM_WORLD, 1);
+    }
     lnmeta = isum(nchunks, meta_chunks_len, 1);
 
     //printf("[%03"PRIDX"] nvtxs: %"PRIDX", lnmeta: %"PRIDX"\n", 
