@@ -311,9 +311,12 @@ graph_t *DistDGL_MoveGraph(graph_t *ograph, idx_t *part, idx_t nparts_per_pe,
   WCOREPUSH;  /* for freeing the send part early */
   sgraph = iwspacemalloc(ctrl, lpwgts[nparts]);
 
-  /* Issue the receives first */
+  /* Issue the receives first. Slot i of gpwgts holds what processor i%npes
+     sends for local partition i/npes, whereas rinfo is ordered by processor
+     first (see the loop that sets gpwgts above), so rinfo is indexed by
+     (processor, partition) and not by i. */
   for (j=0, i=0; i<nparts; i++) {
-    if (rinfo[i].nvtxs > 0) {
+    if (rinfo[(i%npes)*nparts_per_pe + i/npes].nvtxs > 0) {
       //myprintf(ctrl, "[%"PRIDX"]Irecv from: %"PRIDX" tag: %"PRIDX"\n", i, i%npes, 1+i/nparts_per_pe);
       gkMPI_Irecv((void *)(rgraph+gpwgts[i]), gpwgts[i+1]-gpwgts[i], IDX_T, 
           i%npes, 1+i/npes, ctrl->comm, ctrl->rreq+j++);
@@ -694,7 +697,11 @@ graph_t *DistDGL_ReadGraph(char *fstem, MPI_Comm comm)
     idx_t firstvtx, lastvtx;
 
     chunksize = CHUNKSIZE;
-    nchunks = 2*gnedges/chunksize;
+    /* Each edge line gives two entries, so at most 2*gnedges/chunksize chunks,
+       rounded up, are read. The 1+ keeps nchunks positive for a file with
+       fewer than chunksize/2 edges: nchunks divides below and sizes the
+       chunk arrays, which grow by doubling. */
+    nchunks = 1 + 2*gnedges/chunksize;
     nlinesread = 0;
     if (mype == 0) {
       sprintf(filename, "%s_edges.txt", fstem);
@@ -788,7 +795,10 @@ graph_t *DistDGL_ReadGraph(char *fstem, MPI_Comm comm)
           coo_buffers[pe][coo_buffers_cpos[pe]].val  = -1;
           coo_buffers_cpos[pe]++;
 
-          if (coo_buffers_cpos[uu%npes] >= chunksize || coo_buffers_cpos[vv%npes] >= chunksize) 
+          /* A line whose two ids map to the same processor adds two entries
+             to one buffer, so reading stops while each buffer still has room
+             for two. */
+          if (coo_buffers_cpos[uu%npes] >= chunksize-1 || coo_buffers_cpos[vv%npes] >= chunksize-1)
             break;
         }
       }
@@ -982,7 +992,9 @@ graph_t *DistDGL_ReadGraph(char *fstem, MPI_Comm comm)
     }
   
     /* allocate memory for the chunks that will be collected by each PE */
-    nchunks = 2*gnvtxs/chunksize;
+    /* the 1+ keeps nchunks positive when there are fewer than chunksize/2
+       vertices; see the edge chunks above */
+    nchunks = 1 + 2*gnvtxs/chunksize;
     con_chunks_len  = imalloc(nchunks, "con_chunks_len");
     meta_chunks_len = imalloc(nchunks, "meta_chunks_len");
     con_chunks  = (idx_t **)gk_malloc(nchunks*sizeof(idx_t *), "con_chunks");
@@ -1107,8 +1119,10 @@ graph_t *DistDGL_ReadGraph(char *fstem, MPI_Comm comm)
         for (j=1; j<ncon; j++) /* the 1st constraint is the vertex type */
           vwgt[(ncon-1)*nvtxs+j-1] = con_chunks[chunk][(ncon+1)*i+j];
 
+        /* j counts the terminating null character, as for the edge
+           metadata above */
         j = strlen(meta_chunks[chunk]+con_chunks[chunk][(ncon+1)*i+ncon])+1;
-        gk_ccopy(j+1, meta_chunks[chunk]+con_chunks[chunk][(ncon+1)*i+ncon], vmdata+vmptr[nvtxs]);
+        gk_ccopy(j, meta_chunks[chunk]+con_chunks[chunk][(ncon+1)*i+ncon], vmdata+vmptr[nvtxs]);
         vmptr[nvtxs+1] = vmptr[nvtxs] + ((j+idxwidth-1)/idxwidth)*idxwidth;  /* pad it to idxwidth muptliples */
       }
 
