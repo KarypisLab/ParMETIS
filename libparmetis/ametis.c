@@ -65,9 +65,15 @@ int ParMETIS_V3_AdaptiveRepart(idx_t *vtxdist, idx_t *xadj, idx_t *adjncy,
   if (ctrl->ps_relation == PARMETIS_PSR_COUPLED)
     iset(graph->nvtxs, mype, graph->home);
   else {
+    /* part[] holds the partition of the caller in the numbering that numflag
+       gives. ChangeNumbering() converts part[] only on exit, because part[]
+       is an output for its other callers, so the labels are converted here. */
     /* Downgrade the partition numbers if part[] has more partitions that nparts */
-    for (i=0; i<graph->nvtxs; i++)
+    for (i=0; i<graph->nvtxs; i++) {
+      if (*numflag > 0)
+        part[i]--;
       part[i] = (part[i] >= ctrl->nparts ? 0 : part[i]);
+    }
 
     icopy(graph->nvtxs, part, graph->home);
   }

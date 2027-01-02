@@ -26,7 +26,7 @@ int ParMETIS_V3_RefineKway(idx_t *vtxdist, idx_t *xadj, idx_t *adjncy, idx_t *vw
         real_t *tpwgts, real_t *ubvec, idx_t *options, idx_t *edgecut, idx_t *part, 
         MPI_Comm *comm)
 {
-  idx_t npes, mype, status;
+  idx_t i, npes, mype, status;
   ctrl_t *ctrl=NULL;
   graph_t *graph=NULL;
   size_t curmem;
@@ -64,8 +64,13 @@ int ParMETIS_V3_RefineKway(idx_t *vtxdist, idx_t *xadj, idx_t *adjncy, idx_t *vw
 
   if (ctrl->ps_relation == PARMETIS_PSR_COUPLED)
     iset(graph->nvtxs, mype, graph->home);
-  else
-    icopy(graph->nvtxs, part, graph->home);
+  else {
+    /* part[] holds the partition of the caller in the numbering that numflag
+       gives. ChangeNumbering() converts part[] only on exit, because part[]
+       is an output for its other callers, so the labels are converted here. */
+    for (i=0; i<graph->nvtxs; i++)
+      graph->home[i] = (*numflag > 0 ? part[i]-1 : part[i]);
+  }
 
 
   /* Allocate workspace */
