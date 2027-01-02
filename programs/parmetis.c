@@ -99,7 +99,10 @@ int main(int argc, char *argv[])
       break;
     case 3:
       options[PMV3_OPTION_PSR] = PARMETIS_PSR_COUPLED;
-      graph.vwgt = ismalloc(graph.nvtxs, 1, "main: vwgt");
+      /* Replace the weights of the file by unit weights. The library reads
+         ncon weights per vertex, and ncon keeps the value of the file. */
+      gk_free((void **)&graph.vwgt, LTERM);
+      graph.vwgt = ismalloc(graph.nvtxs*graph.ncon, 1, "main: vwgt");
       if (npes > 1) {
         AdaptGraph(&graph, adptf, comm);
       }
