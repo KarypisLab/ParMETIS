@@ -1,0 +1,2300 @@
+\documentclass{article}
+\usepackage{myart2e}
+\usepackage{graphics}
+\usepackage{epsfig}
+\setstretch{1.1}
+\usepackage{hyperref}
+
+\hypersetup{
+pdftitle={ParMETIS 4.x Manual}, % title
+pdfauthor={George Karypis},    % author
+bookmarks=true,                % show bookmarks bar?
+colorlinks=true,               % false: boxed links; true: colored links
+linkcolor=blue,                % color of internal links 
+citecolor=blue,                % color of links to bibliography
+filecolor=magenta,             % color of file links
+urlcolor=red                   % color of % external links
+}
+
+% hyperref writes the section titles into the PDF bookmarks as plain text. It
+% cannot expand \tt and \sf as myart2e.sty defines them, and pdflatex stops.
+\pdfstringdefDisableCommands{%
+\let\tt\relax
+\let\sf\relax
+\def\hspace#1{}%
+\def\parmetis{ParMETIS}%
+}
+
+
+%{{{1
+\def\metis{{\sf\sc {M}\kern-.1em{e}\kern-.25em{T}\kern-.25em{i}\kern-.05em{S}}\xspace}
+\def\metis{{\sf\scshape {M}\kern-.1em{e}\kern-.25em{T}\kern-.25em{i}\kern-.05em{S}}\xspace}
+\def\parmetis{{\sf\scshape {ParM}\kern-.1em{e}\kern-.25em{T}\kern-.25em{i}\kern-.05em{S}}\xspace}
+\def\parmetiss{{\sf\scshape {ParM}\kern-.1em{e}\kern-.25em{T}\kern-.25em{i}\kern-.05em{S}}}
+
+
+\def\parkmetis{{\sf   ParMETIS\_PartKway}\xspace}
+\def\parrmetis{{\sf   ParMETIS\_RefineKway}\xspace}
+\def\pargkmetis{{\sf  ParMETIS\_PartGeomKway}\xspace}
+\def\pargrmetis{{\sf  ParMETIS\_PartGeomRefine}\xspace}
+\def\pargmetis{{\sf   ParMETIS\_PartGeom}\xspace}
+\def\parldiffuse{{\sf ParMETIS\_RepartLDiffusion}\xspace}
+\def\pargdiffuse{{\sf ParMETIS\_RepartGDiffusion}\xspace}
+\def\parremap{{\sf    ParMETIS\_RepartRemap}\xspace}
+\def\parmlremap{{\sf  ParMETIS\_RepartMLRemap}\xspace}
+\def\parometis{{\sf   ParMETIS\_NodeND}\xspace}
+
+\def\parTHREEkmetis{{\sf   ParMETIS\_V3\_PartKway}\xspace}
+\def\parTHREErmetis{{\sf   ParMETIS\_V3\_RefineKway}\xspace}
+\def\parTHREEgkmetis{{\sf  ParMETIS\_V3\_PartGeomKway}\xspace}
+\def\parTHREEgmetis{{\sf   ParMETIS\_V3\_PartGeom}\xspace}
+\def\parTHREEmmetis{{\sf   ParMETIS\_V3\_PartMeshKway}\xspace}
+\def\parTHREEmesh{{\sf  ParMETIS\_V3\_Mesh2Dual}\xspace}
+\def\parTHREEametis{{\sf   ParMETIS\_V3\_AdaptiveRepart}\xspace}
+\def\parTHREEometis{{\sf   ParMETIS\_V3\_NodeND}\xspace}
+\def\parTHREETWOometis{{\sf   ParMETIS\_V32\_NodeND}\xspace}
+
+\def\idxt{{\tt idx\_t}\xspace}
+\def\realt{{\tt real\_t}\xspace}
+
+\def\mapi#1{{\tt METIS\_#1}\xspace}
+\def\pmapi#1#2{{\tt ParMETIS\_V#1\_#2}\xspace}
+
+%}}}1
+
+\title{{\Huge \parmetis}\thanks{%
+\parmetis is copyrighted by the regents of the University of Minnesota.
+}\\%
+ {\LARGE Parallel Graph Partitioning and Sparse Matrix Ordering Library}\\
+ {\Large Version 4.0}}
+\author{George Karypis and Kirk Schloegel}
+\email{karypis@cs.umn.edu}
+\address{University of Minnesota, Department of Computer Science and Engineering \\ 
+         Minneapolis, MN 55455}
+\date\today
+
+\setcounter{tocdepth}{3}
+
+% lets TeX break a line before a long \tt name instead of overfilling the line
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+\maketitle
+%\vspace{1in}
+%\centerline{\huge DRAFT}
+\clearpage
+
+\tableofcontents
+\clearpage
+
+
+
+%******************************************************************************
+\section{Introduction}
+\label{sec:intro}
+%******************************************************************************
+%{{{1
+
+\parmetis is an MPI-based parallel library that implements a variety of algorithms
+for partitioning and repartitioning unstructured graphs and for computing fill-reducing
+orderings of sparse matrices. \parmetis is particularly suited for parallel numerical
+simulations involving large unstructured meshes.
+In this type of computation, \parmetis dramatically reduces the time spent
+in communication by computing mesh decompositions
+such that the numbers of interface elements are minimized.
+
+The algorithms in \parmetis are based on the multilevel partitioning and fill-reducing
+ordering algorithms that are implemented in the widely-used serial package
+\metis~\cite{karypis98metis}. However, \parmetis extends the functionality provided by \metis
+and includes routines that are especially suited for parallel computations and large-scale
+numerical simulations.
+In particular, \parmetis provides the following functionality:
+\begin{itemize}
+\item
+  Partition unstructured graphs and meshes.
+\item
+  Repartition graphs that correspond to adaptively refined meshes.
+\item
+  Partition graphs for multi-phase and multi-physics simulations.
+\item
+  Improve the quality of existing partitionings.
+\item
+  Compute fill-reducing orderings for sparse direct factorization.
+\item
+  Construct the dual graphs of meshes.
+\end{itemize}
+
+The rest of this manual is organized as follows. \secref{sec:whatisnew} briefly
+describes the differences between major versions of \parmetis.
+\secref{sec:algorithms} describes the various algorithms that are implemented in
+\parmetis. \secref{sec:api} describes the conventions of \parmetis' API, including
+the format of the basic parameters that need
+to be supplied to the routines. \secref{sec:library} provides a detailed description
+of the calling sequences for the major routines in \parmetis.
+\secref{sec:limitations} lists the restrictions of the current release. Finally,
+\secref{sec:requirements} describes software and hardware requirements and provides
+contact information.
+
+%}}}1
+
+
+%\clearpage
+%*************************************************************************
+\section{Changes Across Key Releases}
+\label{sec:whatisnew}
+%*************************************************************************
+
+%==========================================================================
+\subsection{Changes between 4.0 and 3.2}
+%==========================================================================
+%{{{1
+
+The 4.0 release of \parmetis represents a major code refactoring to allow
+full support of 64 bit architectures. As part of that re-factoring, no
+additional capabilities have been added to the library. However, since the
+4.0 release relies on the latest version of \metis, it allows for better
+support of multi-constraint partitioning. Here is the list of the major
+changes in version 4.0:
+
+\begin{itemize}
+\item
+  Support for 64 bit architectures by explicitly defining the width of the
+  scalar ``integer'' data type (\idxt) used to store the adjacency
+  structure of the graph.
+
+\item
+  It is based on the 5.0 distribution of \metis, which itself contains many
+  enhancements over the previous version.
+
+\item
+  A complete re-write of its internal memory management, which resulted in
+  lower memory requirements.
+
+\item
+  Better quality partitionings for multi-constraint partitioning problems.
+
+\end{itemize}
+
+%}}}1
+
+
+%==========================================================================
+\subsection{Changes between 3.2 and 3.1}
+%==========================================================================
+%{{{1
+
+The major change in version 3.2 is its better support for computing fill-reducing
+orderings of sparse matrices. Specifically, version 3.2 contains the following
+enhancements/additions:
+
+\begin{itemize}
+\item
+  A new parallel separator refinement algorithm that leads to smaller separators
+  and less fill-in.
+\item
+  Parallel orderings can now be computed on non power-of-two processors.
+\item
+  It provides support for computing multiple separators at each level (both
+  during the parallel and the serial phases). The smallest separator among these
+  multiple runs is selected.
+\item
+  There is a new API routine, \parTHREETWOometis that exposes additional 
+  parameters to the user in order to better control various aspects of the
+  algorithm. The old API routine (\parTHREEometis) is still valid and
+  is mapped to the new ordering routine.
+\end{itemize}
+
+The end results of these enhancements is that the quality of the orderings computed
+by \parmetis are now comparable to those computed by \metis' nested dissection
+routines. In addition, version 3.2 contains a number of bug-fixes and documentation
+corrections.
+
+%}}}1
+
+
+%==========================================================================
+\subsection{Changes between 3.0/3.1 and 2.0}
+%==========================================================================
+%{{{1
+
+Version 3.x contains a number of changes over the previous major release (version
+2.x). These changes include the following:
+
+\begin{table}[htb]
+\begin{center}
+\begin{tabular}{|l|l|l|}\hline
+Version 1.0     & Version 2.0 & Version 3.0 \\\hline\hline
+PARKMETIS       & ParMETIS\_PartKway                  & ParMETIS\_V3\_PartKway \\\hline
+PARGKMETIS      & ParMETIS\_PartGeomKway              & ParMETIS\_V3\_PartGeomKway \\\hline
+PARGMETIS       & ParMETIS\_PartGeom                  & ParMETIS\_V3\_PartGeom \\\hline
+PARGRMETIS      & Not available                       & Not available \\\hline
+PARRMETIS       & ParMETIS\_RefineKway                & ParMETIS\_V3\_RefineKway \\\hline
+PARUAMETIS      & ParMETIS\_RepartLDiffusion &
+\multicolumn{1}{|l|}{}\\ PARDAMETIS  & ParMETIS\_RepartGDiffusion &
+\multicolumn{1}{|l|}{}\\ Not available    & ParMETIS\_RepartRemap &
+\multicolumn{1}{|l|}{\raisebox{1.5ex}[0pt]{ParMETIS\_V3\_AdaptiveRepart}}\\
+Not available   & ParMETIS\_RepartMLRemap             & \multicolumn{1}{|l|}{}\\\hline
+PAROMETIS       & ParMETIS\_NodeND                    & ParMETIS\_V3\_NodeND \\\hline
+Not available   &  Not available                      & ParMETIS\_V3\_PartMeshKway \\\hline
+Not available   &  Not available                      & ParMETIS\_V3\_Mesh2Dual \\\hline
+\end{tabular}
+\caption{The relationships between the names of the routines in the different versions of \parmetis.}
+\label{tbl:namechanges}
+\end{center}
+\end{table}
+
+\begin{itemize}
+\item
+  The names and calling sequence of all the routines have changed due to expanded
+  functionality that has been provided in this release. \tblref{tbl:namechanges} 
+  shows how the names of the various routines map from version to version.
+  Note that Version 3.0 is fully backwards compatible with all previous versions of 
+  \parmetis. That is, the old API calls have been mapped to the new routines.
+  However, the expanded functionality provided with this release
+  is only available by using the new calling sequences. The current version of
+  \parmetis no longer provides the routines of Versions 1.0 and 2.0. Applications
+  that use them need to call the corresponding routine of Version 3.0.
+\item
+  The four adaptive repartitioning routines: \parldiffuse, \pargdiffuse,
+  \break \parremap, and \parmlremap have been replaced by a (single) implementation
+  of a unified repartitioning algorithm \cite{schloegelkarypiskumar-sc2000},
+  \parTHREEametis, that combines the best features of the previous routines.
+\item
+  Multiple vertex weights/balance constraints are supported for most of the 
+  routines. This allows \parmetis to be used to partition graphs for multi-phase
+  and multi-physics simulations.
+\item
+  In order to optimize partitionings for specific heterogeneous computing architectures,
+  it is now possible to specify the target sub-domain weights for each of the sub-domains
+  and for each balance constraint.  This feature, for example, allows the user to compute
+  a partitioning in which one of the sub-domains is twice the size of all of the others.
+\item
+  The number of sub-domains has been de-coupled from the number of processors
+  in both the static and the adaptive partitioning schemes. Hence, it is now
+  possible to use the parallel partitioning and repartitioning algorithms
+  to compute a $k$-way partitioning independent of the number of processors
+  that are used. Note that Version 2.0 provided this functionality for the static 
+  partitioning schemes only.
+\item
+  Routines are provided for both directly partitioning a finite element mesh, and
+  for constructing the dual graph of a mesh in parallel. In version 3.1 these routines
+  have been extended to support mixed element meshes.
+\end{itemize}
+
+%}}}1
+
+
+%\clearpage
+%******************************************************************************
+\section{Algorithms Used in \parmetis}
+\label{sec:algorithms}
+%******************************************************************************
+%{{{1
+
+\parmetis provides a variety of routines that can be used
+to compute different types of partitionings and repartitionings
+as well as fill-reducing orderings.
+\figref{fig:usage} provides an overview of the functionality provided by
+\parmetis as well as a guide to its use.
+
+\begin{figure}[htb]
+\centerline{\includegraphics[width=6in]{figures/usagemap.pdf}}
+\caption{A brief overview of the functionality provided by \parmetis.
+The shaded boxes correspond to the actual routines in \parmetis that implement
+each particular operation.}
+\label{fig:usage}
+\end{figure}
+
+%}}}1
+
+%==========================================================================
+\subsection{Unstructured Graph Partitioning}
+\label{sec:kmetis}
+%==========================================================================
+%{{{1
+
+\parTHREEkmetis is the routine in \parmetis that is used to partition unstructured graphs.
+This routine takes a graph and computes a $k$-way partitioning
+(where $k$ is equal to the number of sub-domains desired)
+while attempting to minimize the number of edges that are cut by the partitioning (\ie., the {\em edge-cut}).
+If the edges of the graph have weights, the edge-cut is the sum of the weights of these edges.
+\parTHREEkmetis makes no assumptions on how the graph is initially
+distributed among the processors. It can effectively partition a graph that is
+randomly distributed as well as a graph that is well distributed%
+\footnote{
+   The reader should note the difference between the terms {\em graph distribution} and
+   {\em graph partition}. A partitioning is a mapping of the vertices to the processors that
+   results in a distribution.  In other words, a partitioning specifies a distribution. In order to
+   partition a graph in parallel, an initial distribution of the nodes and edges of the graph
+   among the processors is required. For example, consider a graph that corresponds to the
+   dual of a finite-element mesh. This graph could initially be partitioned simply by mapping
+   groups of $n/p$ consecutively numbered elements to each processor where $n$ is the number of
+   elements and $p$ is the number of processors. Of course, this naive approach is not
+   likely to result in a very good distribution because elements that belong
+   to a number of different regions of the mesh may get mapped to the same processor.
+   (That is, each processor may get a number of small sub-domains
+   as opposed to a single contiguous sub-domain).
+   Hence, you would want to compute a new high-quality partitioning for the graph
+   and then redistribute the mesh accordingly.
+   Note that it may also be the case that the initial graph is well distributed,
+   as when meshes are adaptively refined and repartitioned.
+}.
+If the graph is initially well distributed among the processors, \parTHREEkmetis will take less time to run.
+However, the quality of the computed partitionings does not depend on the initial distribution.
+
+The parallel graph partitioning algorithm used in \parTHREEkmetis is based on the
+serial multilevel $k$-way partitioning algorithm described in
+\cite{karypis98sc-klist,karypis95tr-mlevel-kway} and parallelized in
+\cite{karypis97siam,schloegelkarypiskumar-ep2000}. This algorithm has been shown to
+quickly produce partitionings that are of very high quality. It consists of three
+phases: graph coarsening, initial partitioning, and uncoarsening/refinement. In the
+graph coarsening phase, a series of graphs is constructed by collapsing together
+adjacent vertices of the input graph in order to form a related coarser graph.
+Computation of the initial partitioning is performed on the coarsest (and hence
+smallest) of these graphs, and so is very fast. Finally, partition refinement is
+performed on each level graph, from the coarsest to the finest (\ie., original graph)
+using a KL/FM-type refinement algorithm \cite{fiduccia82dac,kernighan70bell}.
+\figref{fig:mgp} illustrates the multilevel graph partitioning paradigm.
+
+%**************************
+%**************************
+\begin{figure}[tb]
+\centerline{\includegraphics[width=3.5in]{figures/mlp.pdf}}
+\caption{\label{fig:mgp}\footnotesize{
+The three phases of multilevel $k$-way graph partitioning.
+During the coarsening phase,
+the size of the graph is successively decreased.
+During the initial partitioning phase,
+a $k$-way partitioning is computed,
+During the multilevel refinement (or uncoarsening) phase,
+the partitioning is
+successively refined as it is projected to the larger graphs.
+$G_{0}$ is the input graph, which is the finest graph.
+$G_{i+1}$ is the next level coarser graph of $G_{i}$.
+$G_{4}$ is the coarsest graph.}}
+\end{figure}
+%**************************
+%**************************
+
+% Comparisons performed in \cite{karypis95tr-mlevel-kway} have shown that serial
+% multilevel $k$-way partitioning is over 50 times faster than multilevel spectral
+% bisection \cite{pothen92sc} while producing partitionings that cut 10\% to 50\%
+% fewer edges. Our experiments on a 1024-processor Cray~T3E have shown that
+% \parTHREEkmetis can partition a 500-million element 3D mesh in well under a minute!
+
+% Recall that we mentioned that if the graph is well distributed among the processors
+% \parTHREEkmetis runs faster. In fact, our experiments have shown that when we use
+% \parTHREEkmetis to partition a graph that is distributed according to the
+% partitioning produced by an earlier call to \parTHREEkmetis,
+% \footnote{
+%   That is, we first call \parTHREEkmetis to find a good partitioning of a graph. Next we
+%   move the vertices of the graph according to the computed partitioning, and then
+%   call \parTHREEkmetis to partition this same, but newly distributed, graph.
+% }
+% the amount of time required for this second partitioning is often reduced by a
+% factor of two to four. The reason for this has to do with the inter-processor
+% communication pattern of \parTHREEkmetis. If the graph is initially distributed
+% randomly (\ie., there are many interface vertices), each processor spends a lot of
+% time communicating information about these interface vertices to many other
+% processors. On the other hand, if the graph is well distributed, the number of
+% interface vertices is much smaller (as is the number of other processors with whom
+% each processor has to communicate), reducing the overall runtime of the
+% partitioner. Of course, this is the chicken and egg problem. How can we initially
+% distribute the graph nicely without having first partitioned it? We have developed
+% one such method for partitioning graphs that correspond to finite element meshes.
+% This is to quickly compute a fairly good initial partitioning using the coordinate
+% values of the mesh. We can then redistribute the graph according to this initial
+% partitioning and then call \parTHREEkmetis on the redistributed graph.
+
+\parmetis provides the \parTHREEgkmetis routine for computing partitionings for
+graphs derived from finite element meshes in which the vertices have coordinates
+associated with them. Given a graph that is distributed among the processors and the
+coordinates of the vertices \parTHREEgkmetis quickly computes an initial partitioning
+using a space-filling curve method, redistributes the graph according to this
+partitioning, and then calls \parTHREEkmetis to compute the final high-quality
+partitioning. Our experiments have shown that \parTHREEgkmetis is often two times
+faster than \parTHREEkmetis, and achieves identical partition quality. 
+%
+Note that depending on how the graph is constructed from the underlying mesh, the
+coordinates can correspond to either the actual node coordinates of the mesh (nodal
+graphs) or the coordinates of the element centers (dual graphs). 
+%
+
+\parmetis also provides the \parTHREEgmetis function for partitioning unstructured
+graphs when coordinates for the vertices are available. \parTHREEgmetis computes a
+partitioning based only on the space-filling curve method. Therefore, it is extremely
+fast (often 5 to 10 times faster than \parTHREEgkmetis), but it computes poor quality
+partitionings (it may cut 2 to 10 times more edges than \parTHREEgkmetis). This routine
+can be useful for certain computations in which the use of space-filling curves is
+the appropriate partitioning technique (\eg., $n$-body computations).
+
+%}}}1
+
+
+%==========================================================================
+\subsection{Partitioning Meshes Directly}
+\label{sec:mmetis}
+%==========================================================================
+%{{{1
+
+\parmetis also provides routines that support the computation of partitionings and
+repartitionings given {\em meshes} (and not graphs) as inputs. In particular,
+\parTHREEmmetis takes a mesh as input and computes a partitioning of the mesh
+elements. Internally, \parTHREEmmetis uses a mesh-to-graph routine and then calls the
+same core partitioning routine that is used by \parTHREEkmetis.
+
+\parmetis provides no such routines for computing adaptive repartitionings directly
+from meshes. However, it does provide the routine \parTHREEmesh for constructing a
+dual graph given a mesh, quickly and in parallel. Since the construction of the dual
+graph is in parallel, it can be used to construct the input graph for
+\parTHREEametis.
+
+% Both \parTHREEmmetis and \parTHREEmesh take the burden of writing an efficient
+% mesh-to-graph routine from the user. Our experiments have shown that this routine
+% typically runs in about half the time that it takes for \parmetis to compute a
+% partitioning.
+
+%}}}1
+
+%==========================================================================
+\subsection{Partitioning Adaptively Refined Meshes}
+\label{sec:ametis}
+%==========================================================================
+%{{{1
+
+For large-scale scientific simulations, the computational requirements of techniques
+relying on globally refined meshes become very high, especially as the complexity and
+size of the problems increase. By locally refining and de-refining the mesh either to
+capture flow-field phenomena of interest \cite{biswasstrawn94} or to account for
+variations in errors \cite{patrakim99}, adaptive methods make standard computational
+methods more cost effective. The efficient execution of such adaptive scientific
+simulations on parallel computers requires a periodic repartitioning of the
+underlying computational mesh. These repartitionings should minimize both the
+inter-processor communications incurred in the iterative mesh-based computation and
+the data redistribution costs required to balance the load. Hence, adaptive
+repartitioning is a multi-objective optimization problem. \parmetis provides the
+routine \parTHREEametis for repartitioning such adaptively refined meshes. This
+routine assumes that the mesh is well distributed among the processors, but that (due
+to mesh refinement and de-refinement) this distribution is poorly load balanced.
+
+Repartitioning algorithms fall into two general categories. The first category
+balances the computation by incrementally diffusing load from those sub-domains that
+have more work to adjacent sub-domains that have less work. These schemes are
+referred to as {\be diffusive schemes}. The second category balances the load by
+computing an entirely new partitioning, and then intelligently mapping the
+sub-domains of the new partitioning to the processors such that the redistribution
+cost is minimized. These schemes are generally referred to as {\be remapping
+schemes}. Remapping schemes typically lead to repartitionings that have smaller
+edge-cuts, while diffusive schemes lead to repartitionings that incur smaller
+redistribution costs. However, since these results can vary significantly among
+different types of applications, it can be difficult to select the best
+repartitioning scheme for the job.
+
+\parTHREEametis is a parallel implementation of the Unified Repartitioning Algorithm
+\cite{schloegelkarypiskumar-sc2000} for adaptive repartitioning that combines the
+best characteristics of remapping and diffusion-based repartitioning schemes. 
+A key parameter used by this algorithm is the {\be ITR Factor}. This parameter
+describes the ratio between the time required for performing the inter-processor
+communications incurred during parallel processing compared to the time to perform
+the data redistribution associated with balancing the load. As such, it allows us to
+compute a single metric that describes the quality of the repartitioning, even though
+adaptive repartitioning is a multi-objective optimization problem.
+
+\parTHREEametis is based on the multilevel partitioning algorithm, and so, is in
+nature similar to the algorithm implemented in \parTHREEkmetis. However, this
+routine uses a technique known as {\em local coarsening} when the sub-domains are
+coupled to the processors. Here, only vertices that
+have been distributed onto the same processor are coarsened together. When the
+sub-domains are de-coupled from the processors, vertices of different processors can
+also be coarsened together. On the coarsest
+graph, an initial partitioning need not be computed, as one can either be derived
+from the initial graph distribution (in the case when sub-domains are coupled to
+processors), or else one needs to be supplied as an input to the routine (in the case
+when sub-domains are de-coupled from processors). However, this partitioning does
+need to be balanced. If its average load imbalance exceeds the average of the
+specified tolerances by more than 0.035, the balancing phase is performed on the
+coarsest graph twice by alternative methods. That is, optimized variants of remapping and diffusion
+algorithms \cite{schloegelkarypiskumar-tpds00} are both used to compute new
+partitionings. A quality metric for each of these partitionings is then computed
+(using the ITR Factor) and the partitioning with the highest quality is selected.
+The diffusion algorithms are not used when the vertices have more than two weights.
+This technique tends to give very good points from which to start multilevel
+refinement, regardless of the type of repartitioning problem or the value of the ITR
+Factor. Note that the fact that the algorithm computes two initial partitionings does
+not impact its scalability as long as the size of the coarsest graph is suitably
+small \cite{karypiskumar99-klist}. Finally, multilevel refinement is performed on the
+balanced partitioning in order to further improve its quality. Since \parTHREEametis
+starts from a graph that is already well distributed, it is extremely fast.
+
+Appropriate values to pass for the ITR Factor parameter can easily be determined
+depending on the times required to perform (i) all inter-processor communications
+that have occurred since the last repartitioning, and (ii) the data redistribution
+associated with the last repartitioning/load balancing phase. Simply divide the first
+time by the second. The result is the correct ITR Factor. In case these times cannot
+be ascertained (\eg., for the first repartitioning/load balancing phase), our
+experiments have shown that values between 100 and 1000 work well for a variety of
+situations.
+
+\parTHREEametis can be used to load balance the mesh either before or after mesh
+adaptation. In the latter case, each processor first locally adapts its mesh, leading
+to different processors having different numbers of elements. \parTHREEametis can
+then compute a partitioning in which the load is balanced. However, load balancing
+can also be done before adaptation if the degree of refinement for each element can
+be estimated {\em a priori}. That is, if we know ahead of time into how many new
+elements each old element will subdivide, we can use these estimations as the weights
+of the vertices for the graph that corresponds to the dual of the mesh. In this case,
+the mesh can be redistributed before adaption takes place. This technique can
+significantly reduce data redistribution times \cite{olikerbiswas97plum}.
+
+%}}}1
+
+
+%==========================================================================
+\subsection{Partition Refinement}
+\label{sec:rmetis}
+%==========================================================================
+%{{{1
+
+\parTHREErmetis is the routine provided by \parmetis to improve the quality of an
+existing partitioning. Once a graph is partitioned (and has been redistributed
+accordingly), \parTHREErmetis can be called to compute a new partitioning that
+further improves the quality. 
+% Like \parTHREEametis, this routine assumes that the graph is already well
+% distributed among the processors.
+%
+\parTHREErmetis can be used to improve the quality of partitionings that are produced
+by other partitioning algorithms (such as the technique discussed in
+\secref{sec:kmetis} that is used in \parTHREEgmetis). \parTHREErmetis can also be
+used repeatedly to further improve the quality of a partitioning. 
+% That is, we can call \parTHREErmetis, move the graph according to the partitioning,
+% and then call \break \parTHREErmetis again. 
+However, each successive call to \parTHREErmetis will tend to produce smaller
+improvements in quality. Note that \parTHREErmetis assumes that the existing
+partitioning is balanced. It does not guarantee that an unbalanced partitioning will
+satisfy the specified load imbalance tolerances. For such a partitioning,
+\parTHREEametis should be used instead.
+
+% Like \parTHREEametis, \parTHREErmetis performs local coarsening. These two routines
+% also use the same refinement algorithm. The difference is that \parTHREErmetis does
+% not initially balance the partitioning on the coarsest graph, as \parTHREEametis
+% does. Instead, the assumption is that the graph is well distributed and the initial
+% partitioning is balanced. Since \parTHREErmetis starts from a graph that is well
+% distributed, it is very fast. 
+%
+
+%}}}1
+
+
+%==========================================================================
+\subsection{Partitioning for Multi-phase and Multi-physics Computations}
+\label{sec:constraint}
+%==========================================================================
+%{{{1
+
+The traditional graph partitioning problem formulation is limited in the types of
+applications that it can effectively model because it specifies that only a single
+quantity be load balanced. Many important types of multi-phase and multi-physics
+computations require that multiple quantities be load balanced simultaneously. This
+is because synchronization steps exist between the different phases of the
+computations, and so, each phase must be individually load balanced. That is, it is
+not sufficient to simply sum up the relative times required for each phase and to
+compute a partitioning based on this sum. Doing so may lead to some processors having
+too much work during one phase of the computation (and so, these may still be working
+after other processors are idle), and not enough work during another. Instead, it is
+critical that every processor have an equal amount of work from each phase of the
+computation.
+
+Two examples are particle-in-cells \cite{wattsrieffeltaylor97} and contact-impact
+simulations \cite{fingbergetal2000}. \figref{fig:multiphase} illustrates the
+characteristics of partitionings that are needed for these simulations.
+\figref{fig:multiphase}(a) shows a mesh for a particles-in-cells computation.
+Assuming that a synchronization separates the mesh-based computation from the
+particle computation, a partitioning is required that balances both the number of
+mesh elements and the number of particles across the sub-domains.
+\figref{fig:multiphase}(b) shows a mesh for a contact-impact simulation. During the
+contact detection phase, computation is performed only on the surface (i.e., lightly
+shaded) elements, while during the impact phase, computation is performed on all of
+the elements. Therefore, in order to ensure that both phases are load balanced, a
+partitioning must balance both the total number of mesh elements and the number of
+surface elements across the sub-domains. The solid partitioning in
+\figref{fig:multiphase}(b) does this. The dashed partitioning is similar to what a
+traditional graph partitioner might compute. This partitioning balances only the
+total number of mesh elements. The surface elements are imbalanced by over 50\%.
+
+%*****************************
+%*****************************
+\begin{figure}[tb]
+\centerline{\includegraphics[width=4in]{figures/multiphase.pdf}}
+\caption{\label{fig:multiphase}\footnotesize{
+A computational mesh for a particle-in-cells simulation (a)
+and a computational mesh for a contact-impact simulation (b).
+The particle-in-cells mesh is partitioned
+so that both the number of mesh elements
+and the number of particles are balanced across the sub-domains.
+Two partitionings are shown for the contact-impact mesh.
+The dashed partitioning balances only the number of mesh elements.
+The solid partitioning balances both the number of mesh elements
+and the number of surface (lightly shaded) elements across the sub-domains.
+}}
+\end{figure}
+%*****************************
+%*****************************
+
+A new formulation of the graph partitioning problem is presented in
+\cite{karypis98sc-klist} that is able to model the problem of balancing multiple
+computational phases simultaneously, while also minimizing the inter-processor
+communications. In this formulation, a weight vector of size $m$ is assigned to each
+vertex of the graph. The {\em multi-constraint graph partitioning problem} then is to
+compute a partitioning such that the edge-cut is minimized and that every sub-domain
+has approximately the same amount of each of the vertex weights. The routines
+\parTHREEkmetis, \parTHREEgkmetis, \parTHREErmetis, and \parTHREEametis are all able
+to compute partitionings that satisfy multiple balance constraints.
+
+\figref{fig:particle} gives the dual graph for the particles-in-cells mesh shown in
+\figref{fig:multiphase}. Each vertex has two weights here. The first represents the
+work associated with the mesh-based computation for the corresponding element. (These
+are all ones because we assume in this case that all of the elements have the same
+amount of mesh-based work associated with them.) The second weight represents the
+work associated with the particle-based computation. This value is estimated by the
+number of particles that fall within each element. A multi-constraint partitioning is
+shown that balances both of these weights.
+
+%*****************************
+%*****************************
+\begin{figure}[tb]
+\centerline{\includegraphics[width=5in]{figures/particle.pdf}}
+\caption{\label{fig:particle}\footnotesize{
+A dual graph with vertex weight vectors of size two is constructed
+from the particle-in-cells mesh from \figref{fig:multiphase}.
+A multi-constraint partitioning has been computed for this graph,
+and this partitioning has been projected back to the mesh. 
+}}
+\end{figure}
+%*****************************
+%*****************************
+
+% A related graph partitioning problem formulation that is discussed in
+% \cite{schloegelkarypiskumar-ep99}, allows edges to have multiple weights. We refer
+% to this as the {\em multi-objective graph partitioning problem}. Multi-objective
+% graph partitioning is applicable for tightly-coupled multi-physics computations
+% involving multiple, spatially-overlapping meshes. Later versions of \parmetis will
+% support multiple edge weights.
+
+%}}}1
+
+
+%==========================================================================
+\subsection{Partitioning for Heterogeneous Computing Architectures}
+\label{sec:tpwgts}
+%==========================================================================
+%{{{1
+
+Complex, heterogeneous computing platforms, such as groups of tightly-coupled
+shared-memory nodes that are loosely connected via high bandwidth and high latency
+interconnection networks, and/or processing nodes that have complex memory
+hierarchies, are becoming more common, as they display competitive
+cost-to-performance ratios. The same is true of platforms that are geographically
+distributed. Most existing parallel simulation codes can easily be ported to a wide
+range of parallel architectures as they employ a standard messaging layer such as
+MPI. However, complex and heterogeneous architectures present new challenges to the
+scalable execution of such codes, since many of the basic parallel algorithm design
+assumptions are no longer valid. 
+% One way of alleviating this problem is to develop a new class of architecture-aware
+% graph partitioning algorithms that optimally decompose computations given the
+% architecture of the parallel platform. Ideally, this approach will alleviate the
+% need for major restructuring of scientific codes.
+
+We have taken the first steps toward developing architecture-aware graph-partitioning
+algorithms. These are able to compute partitionings that allow computations to
+achieve the highest levels of performance regardless of the computing platform.
+Specifically, we have enabled \parTHREEkmetis, \parTHREEgkmetis, \parTHREEmmetis,
+\parTHREErmetis, and \parTHREEametis to compute efficient partitionings for networks
+of heterogeneous processors. To do so, these routines require an additional array
+({\tt tpwgts}) to be passed as a parameter. This array describes the fraction of the
+total vertex weight each sub-domain should contain. For example, if you have a
+network of four processors, the first three of which are of equal processing speed,
+and the fourth of which is twice as fast as the others, the user would pass an array
+containing the values $(0.2, 0.2, 0.2, 0.4)$. Note that by allowing users to specify
+target sub-domain weights as such, heterogeneous processing power can be taken into
+account when computing a partitioning. However, this does not allow us to take
+heterogeneous network bandwidths and latencies into account. Optimizing partitionings
+for heterogeneous networks is still the focus of ongoing research. 
+
+%}}}1
+
+
+%==========================================================================
+\subsection{Computing Fill-Reducing Orderings}
+\label{sec:ometis}
+%==========================================================================
+%{{{1
+
+\parTHREEometis and \parTHREETWOometis are the routines provided by \parmetis for
+computing fill-reducing orderings, suited for Cholesky-based direct factorization
+algorithms. Note that \parTHREEometis is simply a wrapper around the more general
+\parTHREETWOometis routine and is included for backward compatibility.
+\parTHREETWOometis makes no assumptions on how the graph is initially distributed
+among the processors. It can effectively compute fill-reducing orderings for graphs
+that are randomly distributed as well as graphs that are well distributed.
+
+The algorithm implemented by \parTHREETWOometis is based on a multilevel nested
+dissection algorithm. This algorithm has been shown to produce low fill orderings for
+a wide variety of matrices. Furthermore, it leads to balanced elimination trees that
+are essential for parallel direct factorization. \parTHREETWOometis uses a multilevel
+node-based refinement algorithm that is particularly suited for directly refining the
+size of the separators. To achieve high performance, \parTHREETWOometis first uses
+\parTHREEkmetis to compute a high-quality partitioning and redistributes the graph
+accordingly. Next it proceeds to compute the $\lfloor\log p\rfloor$ levels of the
+elimination tree concurrently, where $p$ is the number of processors. When the graph
+has been separated into $p' = 2^{\lfloor \log p \rfloor}$ parts, the graph is
+redistributed so that each of the first $p'$ processors receives a single subgraph,
+and \metis' serial
+nested dissection ordering algorithm is used to order these smaller subgraphs.
+
+%}}}1
+
+
+
+
+%\clearpage
+%*************************************************************************
+\section{\parmetis' API}
+\label{sec:api}
+%*************************************************************************
+%{{{1
+
+The various routines implemented in \parmetis can be accessed from a C,
+C++, or Fortran program by using the supplied library. In the rest of this
+section we describe the various calling and usage conventions of \parmetis'
+API and the various data structures used to pass information
+into and get information out of the routines. A detailed
+description of the calling sequence of the various routines is provided in
+\secref{sec:library}. 
+
+The names of the routines for Fortran programs are the same as those for C
+programs, and so are their parameters. The only difference is that the
+\texttt{comm} parameter is a Fortran (\ie., integer) communicator.
+
+%}}}1
+
+
+%=========================================================================
+\subsection{Header files}
+\label{sec:library:headerfiles}
+%=========================================================================
+%{{{1
+
+Any program using \parmetis' API needs to include the \texttt{parmetis.h} header
+file. This file provides function prototypes for the various API routines,
+defines the various constants used by these routines, and includes the
+\texttt{metis.h} header file of \metis.
+
+The \texttt{metis.h} file defines two important data types, whose widths are
+selected when \metis is built (\ie., the \texttt{i64=1} and \texttt{r64=1}
+options of its \texttt{make config}). \parmetis uses the same widths. These are the \idxt data
+type for storing integer quantities and the \realt data type for storing
+floating point quantities. The \idxt data type can be defined to be either
+a 32 or 64 bit signed integer, whereas the \realt data type can be defined
+to be either a single or double precision floating point number. All of
+\parmetis' API routines take as input arrays and/or scalars that are of
+these two data types. 
+% In addition, \texttt{include/parmetis.h} defines various \texttt{enum}
+% data types for specifying various options and for returning status codes.
+
+
+%}}}1
+
+
+
+%=========================================================================
+\subsection{Input and Output Formats used by \parmetis}
+\label{sec:format}
+%=========================================================================
+
+
+%==========================================================================
+\subsubsection{Format of the Input Graph}
+\label{sec:format:graph}
+%==========================================================================
+%{{{1
+
+All of the graph routines in \parmetis take as input the adjacency structure of the
+graph, the weights of the vertices and edges (if any), and an array describing how
+the graph is distributed among the processors. Note that depending on the application
+this graph can represent different things. For example, when \parmetis is used to
+compute fill-reducing orderings, the graph corresponds to the non-zero structure of
+the matrix (excluding the diagonal entries). In the case of finite element
+computations, the vertices of the graph can correspond to nodes (points) in the mesh
+while edges represent the connections between these nodes. Alternatively, the graph
+can correspond to the dual of the finite element mesh. In this case, each vertex
+corresponds to an element and two vertices are connected via an edge if the
+corresponding elements share an edge (in 2D) or a face (in 3D). Also, the graph can
+be similar to the dual, but be more or less connected. That is, instead of limiting
+edges to those elements that share a face, edges can connect any two elements that
+share even a single node. However the graph is constructed, it is usually
+undirected.\footnote{ Multi-constraint and multi-objective graph partitioning
+formulations \cite{karypis98sc-klist,schloegelkarypiskumar-ep99} can get around this
+requirement for some applications. These also allow the computation of partitionings
+for bipartite graphs, as well as for graphs corresponding to non-square and
+non-symmetric matrices. } That is, for every pair of connected vertices $v$ and $u$,
+it contains both edges $(v, u)$ and $(u, v)$.
+
+In \parmetis, the structure of the graph is represented by the compressed storage
+format (CSR), extended for the context of parallel distributed-memory computing. We
+will first describe the CSR format for serial graphs and then describe how it has
+been extended for storing graphs that are distributed among processors.
+
+%}}}1
+
+
+%==============================================================================
+\paragraph{Serial CSR Format}
+%{{{1
+
+The CSR format is a widely-used scheme for storing sparse graphs. Here, the adjacency
+structure of a graph is represented by two arrays, {\tt xadj} and {\tt adjncy}.
+Weights on the vertices and edges (if any) are represented by using two additional
+arrays, {\tt vwgt} and {\tt adjwgt}. For example, consider a graph with $n$ vertices
+and $m$ edges. In the CSR format, this graph can be described using arrays of the
+following sizes:
+%
+\begin{center}
+%
+{\tt xadj[$n+1$]}, {\tt vwgt[$n$]}, {\tt adjncy[$2m$]}, and {\tt adjwgt[$2m$]}
+%
+\end{center}
+%
+Note that the reason both {\tt adjncy} and {\tt adjwgt} are of size $2m$ is because
+every edge is listed twice (\ie., as $(v, u)$ and $(u, v)$). Also note that in the
+case in which the graph is unweighted (\ie., all vertices and/or edges have the same
+weight), then either or both of the arrays {\tt vwgt} and {\tt adjwgt} can be set to
+\texttt{NULL}. \parTHREEametis additionally requires a {\tt vsize} array. This array is
+similar to the {\tt vwgt} array, except that instead of describing the amount of work
+that is associated with each vertex, it describes the amount of memory that is
+associated with each vertex. If all the vertices have the same size, then this array
+can be set to \texttt{NULL}.
+
+The adjacency structure of the graph is stored as follows. Assuming that vertex
+numbering starts from 0 (C style), the adjacency list of vertex $i$ is stored in
+array {\tt adjncy} starting at index {\tt xadj[$i$]} and ending at (but not
+including) index {\tt xadj[$i+1$]} (in other words, {\tt adjncy[xadj[$i$]]} up
+through and including {\tt adjncy[xadj[$i+1$]-1]}). Hence, the adjacency lists for
+each vertex are stored consecutively in the array {\tt adjncy}. The array {\tt xadj}
+is used to point to where the list for each specific vertex begins and ends.
+\figref{fig:distcsr}(b) illustrates the CSR format for the 15-vertex graph shown in
+\figref{fig:distcsr}(a). If the graph has weights on the vertices, then {\tt
+vwgt[$i$]} is used to store the weight of vertex $i$. Similarly, if the graph has
+weights on the edges, then the weight of edge {\tt adjncy[$j$]} is stored in {\tt
+adjwgt[$j$]}. This is the same format that is used by the (serial) \metis library
+routines.
+
+\begin{figure}[htb]
+\centerline{\includegraphics[width=5in]{figures/dcsr.pdf}}
+\caption{An example of the parameters passed to \parmetis in a three processor case.
+The arrays \texttt{vwgt} and \texttt{adjwgt} are assumed to be \texttt{NULL}.}
+\label{fig:distcsr}
+\end{figure}
+
+%}}}1
+
+%==============================================================================
+\paragraph{Distributed CSR Format}
+%{{{1
+
+\parmetis uses an extension of the CSR format that allows the vertices of the graph
+and their adjacency lists to be distributed among the processors. In particular,
+\parmetis assumes that each processor $P_i$ stores $n_i$ consecutive vertices of the
+graph and the corresponding $m_i$ edges, so that $n = \sum_{i} n_i$, and $2*m =
+\sum_{i} m_i$. Here, each processor stores its local part of the graph in the four
+arrays {\tt xadj[$n_i+1$]}, {\tt vwgt[$n_i$]}, {\tt adjncy[$m_i$]}, and {\tt
+adjwgt[$m_i$]}, using the CSR storage scheme. Again, if the graph is unweighted, the
+arrays {\tt vwgt} and {\tt adjwgt} can be set to \texttt{NULL}. The straightforward way
+to distribute the graph for \parmetis is to take $n/p$ consecutive adjacency lists
+from {\tt adjncy} and store them on consecutive processors (where $p$ is the number
+of processors). In addition, each processor needs its local {\tt xadj} array to point
+to where each of its local vertices' adjacency lists begin and end. Thus, if we take
+all the local {\tt adjncy} arrays and concatenate them, we will get exactly the same
+{\tt adjncy} array that is used in the serial CSR. However, concatenating the local
+{\tt xadj} arrays will not give us the serial {\tt xadj} array. This is because the
+entries in each local {\tt xadj} must point to their local {\tt adjncy} array, and
+so, {\tt xadj[$0$]} is zero for all processors. In addition to these four arrays,
+each processor also requires the array {\tt vtxdist[$p+1$]} that indicates the range
+of vertices that are local to each processor. In particular, processor $P_i$ stores
+the vertices from {\tt vtxdist[$i$]} up to (but not including) vertex {\tt
+vtxdist[$i+1$]}.
+
+\figref{fig:distcsr}(c) illustrates the distributed CSR format by an example on a
+three-processor system. The 15-vertex graph in \figref{fig:distcsr}(a) is distributed
+among the processors so that each processor gets 5 vertices and their corresponding
+adjacency lists. That is, Processor Zero gets vertices 0~through~4, Processor One
+gets vertices 5~through~9, and Processor Two gets vertices 10~through~14. This figure
+shows the {\tt xadj}, {\tt adjncy}, and {\tt vtxdist} arrays for each processor. Note
+that the {\tt vtxdist} array will always be identical for every processor.
+
+When multiple vertex weights are used for multi-constraint partitioning, the $c$
+vertex weights for each vertex are stored contiguously in the {\tt vwgt} array. In
+this case, the {\tt vwgt} array is of size $nc$, where $n$ is the number of
+locally-stored vertices and $c$ is the number of vertex weights (and also the number
+of balance constraints).
+
+%}}}1
+
+%==========================================================================
+\subsubsection{Format of Vertex Coordinates}
+\label{sec:format:xyz}
+%==========================================================================
+%{{{1
+
+As discussed in \secref{sec:kmetis}, \parmetis provides routines that use
+the coordinate information of the vertices to quickly pre-distribute the
+graph, and so, speedup the execution of the parallel $k$-way partitioning.
+These coordinates are specified in an array called {\tt xyz} of type
+\realt. If $d$ is the number of dimensions of the mesh (\ie., $d=2$ for 2D
+meshes or $d=3$ for 3D meshes), then each processor requires an array of
+size $d*n_i$, where $n_i$ is the number of locally-stored vertices. (Note
+that the number of dimensions of the mesh, $d$, is required as a parameter
+to the routine.) In this array, the coordinates of vertex $i$ are stored
+starting at location {\tt xyz[$i*d$]} up to (but not including) location
+{\tt xyz[$i*d+d$]}. For example, if $d=3$, then the x, y, and z coordinates
+of vertex $i$ are stored at {\tt xyz[3*i]}, {\tt xyz[3*i+1]}, and {\tt
+xyz[3*i+2]}, respectively.
+
+%}}}1
+
+%==============================================================================
+\subsubsection{Format of the Input Mesh}
+\label{sec:format:mesh}
+%==============================================================================
+%{{{1
+
+The routine \parTHREEmmetis takes a distributed mesh and computes its partitioning,
+while \break \parTHREEmesh takes a distributed mesh and constructs a distributed 
+dual graph. Both of these routines require an {\tt elmdist} array that specifies the 
+distribution of the mesh elements, but that is otherwise identical to the {\tt vtxdist} 
+array. They also require a pair of arrays called {\tt eptr} and {\tt eind}, as well as 
+the integer parameter {\tt ncommonnodes}. 
+
+The {\tt eptr} and {\tt eind} arrays are similar in nature to the {\tt xadj} and 
+{\tt adjncy} arrays used to specify the adjacency list of a graph but now for each 
+element they specify the set of nodes that make up each element. Specifically, the 
+set of nodes that belong to element $i$ is stored in array {\tt eind} starting at 
+index {\tt eptr[$i$]} and ending at (but not including) index {\tt eptr[$i+1$]} 
+(in other words, {\tt eind[eptr[$i$]]} up through and including {\tt eind[eptr[$i+1$]-1]}). 
+Hence, the node lists for each element are stored consecutively in the array 
+{\tt eind}. This format allows the specification of meshes that contain elements 
+of mixed type.
+
+The {\tt ncommonnodes} parameter specifies the degree of connectivity that is desired 
+between the vertices of the dual graph. Specifically, an edge is placed between two 
+vertices if their corresponding mesh elements share at least $g$ nodes, where $g$ is 
+the {\tt ncommonnodes} parameter. Hence, this parameter can be set to result in a 
+traditional dual graph (\eg., a value of two for a triangle mesh or a value of four 
+for a hexahedral mesh). However, it can also be set lower or higher for increased or
+decreased connectivity, respectively. 
+
+Additionally, \parTHREEmmetis requires an {\tt elmwgt} array that is analogous to the
+{\tt vwgt} array.
+
+%}}}1
+
+%==============================================================================
+\subsubsection{Format of the Computed Partitionings and Orderings}
+\label{sec:format:output}
+%==============================================================================
+
+%==============================================================================
+\paragraph{Format of the Partitioning Array}
+%{{{1
+
+The partitioning and repartitioning routines require that arrays (called {\tt part})
+of sizes $n_i$ (where $n_i$ is the number of local vertices) be passed as parameters
+to each processor. Upon completion of the \parmetis routine, for each vertex $j$, the
+sub-domain number (\ie., the processor label) to which this vertex belongs will have
+been written to {\tt part[$j$]}. Note that \parmetis does not redistribute the graph
+according to the new partitioning, it simply computes the partitioning and writes it
+to the {\tt part} array.
+
+Additionally, whenever the number of sub-domains does not equal the number of
+processors that are used to compute a repartitioning, \parTHREErmetis and
+\parTHREEametis require that the previously computed partitioning be passed as a
+parameter via the {\tt part} array. (This is also required whenever the user chooses
+to de-couple the sub-domains from the processors. See discussion in
+\secref{sec:library:repart}.) This is because the initial partitioning needs to be
+obtained from the values supplied in the {\tt part} array. If the numbers of
+sub-domains and processors are equal, then the initial partitioning can be obtained
+from the initial graph distribution, and so this information need not be supplied.
+(In this case, for each processor $i$, every element of {\tt part} would be set to
+$i$.)
+
+The sub-domain numbers of the supplied partitioning must follow the numbering scheme
+that is specified by {\tt numflag}, and they must correspond to one of the {\tt nparts}
+sub-domains. \parTHREEametis also accepts larger sub-domain numbers, and assigns the
+corresponding vertices to the first sub-domain.
+
+%}}}1
+
+
+%==============================================================================
+\paragraph{Format of the Ordering and Separator Sizes Arrays}
+%{{{1
+
+Each processor running \parTHREEometis (and \parTHREETWOometis) writes its portion of
+the computed fill-reducing ordering to an array called {\tt order}. Similar to the
+{\tt part} array, the size of {\tt order} is equal to the number of vertices stored
+at each processor. Upon completion, for each vertex $j$, {\tt order[$j$]} stores the
+new global number of this vertex in the fill-reducing permutation.
+
+Besides the ordering vector, \parTHREEometis also returns information about the sizes
+of the different sub-domains as well as the separators at different levels. This
+array is called {\tt sizes} and is of size $2p$ (where $p$ is the number of
+processors). Every processor must supply this array and upon return, the entries of
+the {\tt sizes} arrays that are described below are identical. 
+
+To accommodate runs in which the number of processors is not a power of two,
+\parTHREEometis performs $\lfloor \log p \rfloor$ levels of nested dissection. Because
+of that, let $p' = 2^{\lfloor \log p \rfloor}$ be the largest number of processors
+that is less than or equal to $p$ and is a power of two.
+
+Given the above definition of $p'$, the format of the \texttt{sizes} array is as
+follows. The first $p'$ entries of {\tt sizes} starting from $0$ to $p'-1$ store the
+number of nodes in each one of the $p'$ sub-domains. The remaining $p'-1$ entries of
+this array starting from {\tt sizes[$p'$]} up to {\tt sizes[$2p'-2$]} store the sizes
+of the separators at the $\log p'$ levels of nested dissection. In particular, {\tt
+sizes[$2p'-2$]} stores the size of the top level separator, {\tt sizes[$2p'-4$]} and
+{\tt sizes[$2p'-3$]} store the sizes of the two separators at the second level (from
+left to right). Similarly, {\tt sizes[$2p'-8$]} through {\tt sizes[$2p'-5$]} store
+the sizes of the four separators of the third level (from left to right), and so on.
+The entries after {\tt sizes[$2p'-2$]} are not used.
+This array can be used to quickly construct the separator tree (a form of an
+elimination tree) for direct factorization. Given this separator tree and the sizes
+of the sub-domains, the nodes in the ordering produced by \parTHREEometis are
+numbered in a postorder fashion. \figref{fig:stree} illustrates the {\tt sizes} array
+and the postorder ordering.
+
+\begin{figure}
+\centerline{\includegraphics[width=4in]{figures/stree.pdf}}
+\caption{An example of the ordering produced by \parTHREEometis. Consider the simple
+$3\times5$ grid and assume that we have four processors. \parTHREEometis finds
+the three separators that are shaded. It first finds the big separator and then
+for each of the two sub-domains it finds the smaller. At the end of the
+ordering, the {\tt order} vector concatenated over all the processors will be
+the one shown.
+Similarly, the {\tt sizes} arrays will all be identical to the one shown,
+corresponding to the regions pointed to by the arrows.}
+\label{fig:stree}
+\end{figure}
+
+%}}}1
+
+
+%==============================================================================
+\subsection{Numbering and Memory Allocation}
+%==============================================================================
+%{{{1
+
+\parmetis allows the user to specify a graph whose numbering starts either at~0
+(C~style) or at~1 (Fortran~style). Of course, \parmetis requires that same numbering
+scheme be used consistently for all the arrays passed to it, and it writes to the
+{\tt part} and {\tt order} arrays similarly. The only exception is \parTHREEgmetis.
+This routine does not have a {\tt numflag} parameter, and the numbering of its
+{\tt vtxdist} and {\tt part} arrays always starts at~0.
+
+\parmetis allocates all the memory that it requires dynamically. This has the
+advantage that the user does not have to provide workspace. However, if there is not
+enough memory on the machine, the routines in \parmetis will abort. Note that when the
+routines in \parmetis return, the arrays that store the graph or the mesh (\eg.,
+{\tt xadj} and {\tt adjncy}) have their original contents. However, the routines
+temporarily modify some of these arrays during the call. For that reason, the arrays
+must be writable and must not be accessed by another thread until the call returns.
+
+%}}}1
+
+
+\clearpage
+%******************************************************************************
+\section{Calling Sequence of the Routines in \parmetis}
+\label{sec:library}
+
+The calling sequences of the \parmetis routines are described in this section.
+
+
+
+\clearpage
+
+
+%=========================================================================
+\subsection{Graph Partitioning}
+\label{sec:library:part}
+
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_PartKway}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V3\_PartKway} (
+\\\>\>   
+\idxt *vtxdist, \idxt *xadj, \idxt *adjncy, \idxt *vwgt, \idxt *adjwgt, \idxt *wgtflag,
+\\\>\>   
+\idxt *numflag, \idxt *ncon, \idxt *nparts, \realt *tpwgts, \realt *ubvec, \idxt *options, 
+\\\>\>   
+\idxt *edgecut, \idxt *part, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to compute a $k$-way partitioning of a graph on $p$ processors using
+   the multilevel $k$-way multi-constraint partitioning algorithm.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[vtxdist]
+       This array describes how the vertices of the graph are distributed among the processors.
+       (See discussion in \secref{sec:format:graph}).
+       Its contents are identical for every processor.
+
+    \item[xadj, adjncy]
+       These store the (local) adjacency structure of the graph at each processor.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[vwgt, adjwgt]
+       These store the weights of the vertices and edges.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[wgtflag]
+       This is used to indicate if the graph is weighted. {\em wgtflag} can take one of four values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]   No weights (vwgt and adjwgt are both \texttt{NULL}).
+         \item[1]   Weights on the edges only (vwgt is \texttt{NULL}).
+         \item[2]   Weights on the vertices only (adjwgt is \texttt{NULL}).
+         \item[3]   Weights on both the vertices and edges.
+       \end{Ventry}
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the {\em vtxdist}, {\em xadj},
+       {\em adjncy}, and {\em part} arrays. {\em numflag} can take one of two values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering that starts from 0.
+         \item[1]  Fortran-style numbering that starts from 1.
+       \end{Ventry}
+
+    \item[ncon]
+       This is used to specify the number of weights that each vertex has.
+       It is also the number of balance constraints that must be satisfied.
+
+    \item[nparts]
+       This is used to specify the number of sub-domains that are desired.
+       Note that the number of sub-domains is independent of the number of processors
+       that call this routine.
+
+    \item[tpwgts]
+       An array of size {\tt ncon} $\times$ {\tt nparts} that is used to specify the
+       fraction of vertex weight that should be distributed to each sub-domain for
+       each balance constraint. If all of the sub-domains are to be of the same size
+       for every vertex weight, then each of the {\tt ncon} $\times$ {\tt nparts} elements
+       should be set to a value of 1/{\tt nparts}. If {\tt ncon} is greater than 1,
+       the target sub-domain weights for each sub-domain are stored contiguously
+       (similar to the {\tt vwgt} array). Note that the sum of all of the {\tt
+       tpwgts} for a given vertex weight should be one.
+
+    \item[ubvec]
+       An array of size {\tt ncon} that is used to specify the imbalance tolerance
+       for each vertex weight, with 1 being perfect balance and {\tt nparts} being
+       perfect imbalance. Each tolerance must be greater than 1.0. A value of 1.05 for each of the {\tt ncon} weights is
+       recommended.
+
+    \item[options]
+       This is an array of integers that is used to pass additional
+       parameters for the routine. The first element (i.e.,
+       \texttt{options[0]}) can take either the value of \texttt{0} or
+       \texttt{1}. If it is \texttt{0}, then the default values are used,
+       otherwise the remaining two elements of {\tt options} are
+       interpreted as follows:
+
+       \begin{Ventry}{options999}{\tt}
+         \item[options{[1]}]
+            This specifies the level of information to be returned during
+            the execution of the algorithm. Timing information can be
+            obtained by setting this to 1. The values of
+            \tblref{tbl:dbglvl}, which are defined in {\tt parmetis.h},
+            should be added to obtain the correct
+            value. Note that the last four values of this table do not
+            return information but modify the algorithm. The default value is 0.
+
+         \item[options{[2]}]
+            This is the random number seed for the routine. The default
+            value is 15.
+
+       \end{Ventry}
+
+    \item[edgecut]
+       Upon successful completion, the sum of the weights of the edges that are cut by
+       the partitioning is written to this parameter. If the edges do not have weights,
+       this is the number of edges that are cut.
+
+    \item[part]
+       This is an array of size equal to the number of locally-stored vertices. Upon
+       successful completion the partition vector of the locally-stored vertices is
+       written to this array. (See discussion in \secref{sec:format:output}).
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+\end{description}
+
+\begin{table}[htb]
+\begin{center}
+\small
+\begin{tabular}{|l|r|l|}\hline
+Name & Value & Description \\\hline\hline
+\texttt{PARMETIS\_DBGLVL\_TIME} & 1 & Displays timing information. \\
+\texttt{PARMETIS\_DBGLVL\_INFO} & 2 & Displays general information about the computed solution. \\
+\texttt{PARMETIS\_DBGLVL\_PROGRESS} & 4 & Displays the progress of the coarsening and refinement. \\
+\texttt{PARMETIS\_DBGLVL\_REFINEINFO} & 8 & Displays information about the refinement. \\
+\texttt{PARMETIS\_DBGLVL\_MATCHINFO} & 16 & Displays information about the matching. \\
+\texttt{PARMETIS\_DBGLVL\_RMOVEINFO} & 32 & Displays information about vertex moves during refinement. \\
+\texttt{PARMETIS\_DBGLVL\_REMAP} & 64 & Displays the savings from re-mapping the sub-domains. \\\hline
+\texttt{PARMETIS\_DBGLVL\_TWOHOP} & 128 & Performs a 2-hop matching during coarsening. \\
+\texttt{PARMETIS\_DBGLVL\_DROPEDGES} & 256 & Drops some of the edges during coarsening. \\
+\texttt{PARMETIS\_DBGLVL\_FAST} & 512 & Performs fewer trials during the initial partitioning. \\
+\texttt{PARMETIS\_DBGLVL\_ONDISK} & 1024 & Stores large graphs in files of the current directory. \\\hline
+\end{tabular}
+\caption{The values of the \texttt{options[1]} parameter. The ordering routines ignore
+the last four values.}
+\label{tbl:dbglvl}
+\end{center}
+\end{table}
+\clearpage
+
+%}}}1
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_PartGeomKway}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int}
+{\sf\bf ParMETIS\_V3\_PartGeomKway} (
+\\\>\>
+   \idxt *vtxdist, \idxt *xadj, \idxt *adjncy, \idxt *vwgt, \idxt *adjwgt, \idxt *wgtflag,
+\\\>\>
+   \idxt *numflag, \idxt *ndims, \realt *xyz, \idxt *ncon, \idxt *nparts, \realt *tpwgts,
+\\\>\>
+   \realt *ubvec, \idxt *options, \idxt *edgecut, \idxt *part, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to compute a $k$-way partitioning of a graph on $p$ processors
+   by combining the coordinate-based and multi-constraint $k$-way partitioning schemes.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[vtxdist]
+       This array describes how the vertices of the graph are distributed among the processors.
+       (See discussion in \secref{sec:format:graph}).
+       Its contents are identical for every processor.
+
+    \item[xadj, adjncy]
+       These store the (local) adjacency structure of the graph at each processor.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[vwgt, adjwgt]
+       These store the weights of the vertices and edges.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[wgtflag]
+       This is used to indicate if the graph is weighted. {\em wgtflag} can take one of four values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]   No weights (vwgt and adjwgt are both \texttt{NULL}).
+         \item[1]   Weights on the edges only (vwgt is \texttt{NULL}).
+         \item[2]   Weights on the vertices only (adjwgt is \texttt{NULL}).
+         \item[3]   Weights on both the vertices and edges.
+       \end{Ventry}
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the {\em vtxdist}, {\em xadj},
+       {\em adjncy}, and {\em part} arrays. {\em numflag} can take one of two values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering that starts from 0.
+         \item[1]  Fortran-style numbering that starts from 1.
+       \end{Ventry}
+
+    \item[ndims]
+       The number of dimensions of the space in which the graph is embedded. It must
+       not be greater than~3.
+
+    \item[xyz]
+       The array storing the coordinates of the vertices (described in \secref{sec:format:xyz}).
+
+    \item[ncon]
+       This is used to specify the number of weights that each vertex has.
+       It is also the number of balance constraints that must be satisfied.
+
+    \item[nparts]
+       This is used to specify the number of sub-domains that are desired.
+       Note that the number of sub-domains is independent of the number of processors
+       that call this routine.
+
+    \item[tpwgts]
+       An array of size {\tt ncon} $\times$ {\tt nparts} that is used to specify the
+       fraction of vertex weight that should be distributed to each sub-domain for
+       each balance constraint. If all of the sub-domains are to be of the same size
+       for every vertex weight, then each of the {\tt ncon} $\times$ {\tt nparts}
+       elements should be set to a value of 1/{\tt nparts}. If {\tt ncon} is greater
+       than one, the target sub-domain weights for each sub-domain are stored
+       contiguously (similar to the {\tt vwgt} array). Note that the sum of all of
+       the {\tt tpwgts} for a given vertex weight should be one.
+
+    \item[ubvec]
+       An array of size {\tt ncon}
+       that is used to specify the imbalance tolerance for each vertex weight,
+       with 1 being perfect balance and {\tt nparts} being perfect imbalance.
+       Each tolerance must be greater than 1.0. A value of 1.05 for each of the {\tt ncon} weights is recommended.
+
+    \item[options]
+       This is an array of integers that is used to pass parameters to the routine.
+       Their meanings are identical to those of {\sf ParMETIS\_V3\_PartKway}.
+
+    \item[edgecut]
+       Upon successful completion, the sum of the weights of the edges that are cut by
+       the partitioning is written to this parameter. If the edges do not have weights,
+       this is the number of edges that are cut.
+
+    \item[part]
+       This is an array of size equal to the number of locally-stored vertices.
+       Upon successful completion the partition vector of the locally-stored vertices
+       is written to this array.
+       (See discussion in \secref{sec:format:output}).
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+\item[{\bf\sf Note}]\mbox{}\\
+  The quality of the partitionings computed by {\sf ParMETIS\_V3\_PartGeomKway}
+  is comparable to that of the partitionings produced by {\sf ParMETIS\_V3\_PartKway}.
+  However, the routine may be up to twice as fast.
+
+\end{description}
+\clearpage
+
+%}}}1
+
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_PartGeom}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V3\_PartGeom} ( 
+\\\>\>
+\idxt *vtxdist, \idxt *ndims, \realt *xyz, \idxt *part, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to compute a $p$-way partitioning of a graph on $p$ processors
+   using a coordinate-based space-filling curves method.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[vtxdist]
+       This array describes how the vertices of the graph are distributed among the processors.
+       (See discussion in \secref{sec:format:graph}).
+       Its contents are identical for every processor.
+
+    \item[ndims]
+       The number of dimensions of the space in which the graph is embedded. It must
+       not be greater than~3.
+
+    \item[xyz]
+       The array storing the coordinates of the vertices (described in \secref{sec:format:xyz}).
+
+    \item[part]
+       This is an array of size equal to the number of locally stored vertices.
+       Upon successful completion stores the partition vector of the locally stored graph
+       (described in \secref{sec:format:output}). The numbering of both {\em vtxdist} and
+       {\em part} starts from 0.
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+
+\item[{\bf\sf Note}]\mbox{}\\
+  The quality of the partitionings computed by {\sf ParMETIS\_V3\_PartGeom}
+  is significantly worse than that of the partitionings produced by {\sf ParMETIS\_V3\_PartKway}
+  and {\sf ParMETIS\_V3\_PartGeomKway}.
+
+\end{description}
+\clearpage
+
+%}}}1
+
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_PartMeshKway}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V3\_PartMeshKway} (
+\\\>\>
+    \idxt *elmdist, \idxt *eptr, \idxt *eind, \idxt *elmwgt, \idxt *wgtflag, \idxt *numflag,
+\\\>\>
+    \idxt *ncon, \idxt *ncommonnodes, \idxt *nparts, \realt *tpwgts, \realt *ubvec, 
+\\\>\>
+    \idxt *options, \idxt *edgecut, \idxt *part, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to compute a $k$-way partitioning of a {\em mesh} on $p$ processors.
+   The mesh can contain elements of different types.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[elmdist]
+       This array describes how the elements of the mesh are distributed among the processors.
+       It is analogous to the {\tt vtxdist} array.
+       Its contents are identical for every processor.
+       (See discussion in \secref{sec:format:mesh}).
+
+    \item[eptr, eind]
+       These arrays specify the elements that are stored locally at each processor.
+       (See discussion in \secref{sec:format:mesh}).
+
+    \item[elmwgt]
+       This array stores the weights of the elements. 
+       (See discussion in \secref{sec:format:mesh}).
+
+    \item[wgtflag]
+       This is used to indicate if the elements of the mesh have weights associated
+       with them. The {\em wgtflag} can take two values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]   No weights (elmwgt is \texttt{NULL}).
+         \item[2]   Weights on the elements.
+       \end{Ventry}
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the {\em elmdist}, {\em eptr},
+       {\em eind}, and {\em part} arrays. {\em numflag} can take one of two values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering that starts from 0.
+         \item[1]  Fortran-style numbering that starts from 1.
+       \end{Ventry}
+
+    \item[ncon]
+       This is used to specify the number of weights that each element has.
+       It is also the number of balance constraints that must be satisfied.
+
+    \item[ncommonnodes]
+       This parameter determines the degree of connectivity among the vertices in the dual
+       graph. Specifically, an edge is placed between any two elements if and only if they
+       share at least this many nodes. This value should be greater than 0, and for most 
+       meshes a value of two will create reasonable dual graphs. However, depending on the
+       type of elements in the mesh, values greater than 2 may also be valid choices.
+       For example, for meshes containing only triangular, tetrahedral, hexahedral, or 
+       rectangular elements, this parameter can be set to two, three, four, or two,
+       respectively.
+
+       Note that setting this parameter to a small value will increase the number of edges
+       in the resulting dual graph and the corresponding partitioning time.
+
+    \item[nparts]
+       This is used to specify the number of sub-domains that are desired.
+       Note that the number of sub-domains is independent of the number of processors
+       that call this routine.
+
+    \item[tpwgts]
+       An array of size {\tt ncon} $\times$ {\tt nparts}
+       that is used to specify the fraction of element weight
+       that should be distributed to each sub-domain for each balance constraint.
+       If all of the sub-domains are to be of the same size for every element weight,
+       then each of the {\tt ncon} $\times$ {\tt nparts} entries should be set to a value of 1/{\tt nparts}.
+       If {\tt ncon} is greater than 1, the target sub-domain weights for each sub-domain
+       are stored contiguously (similar to the {\tt elmwgt} array).
+       Note that the sum of all of the {\tt tpwgts} for a given element weight should be one.
+
+    \item[ubvec]
+       An array of size {\tt ncon}
+       that is used to specify the imbalance tolerance for each element weight,
+       with 1 being perfect balance and {\tt nparts} being perfect imbalance.
+       Each tolerance must be greater than 1.0. A value of 1.05 for each of the {\tt ncon} weights is recommended.
+
+    \item[options]
+       This is an array of integers that is used to pass parameters to the routine.
+       Their meanings are identical to those of {\sf ParMETIS\_V3\_PartKway}.
+
+    \item[edgecut]
+       Upon successful completion, the sum of the weights of the edges that are cut by
+       the partitioning is written to this parameter. If the edges do not have weights,
+       this is the number of edges that are cut.
+
+    \item[part]
+       This is an array of size equal to the number of locally-stored elements.
+       Upon successful completion the partition vector of the locally-stored elements
+       is written to this array.
+       (See discussion in \secref{sec:format:output}).
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+\end{description}
+\clearpage
+
+%}}}1
+
+
+%=========================================================================
+\subsection{Graph Repartitioning}
+\label{sec:library:repart}
+
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_AdaptiveRepart}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V3\_AdaptiveRepart} (
+\\\>\>
+   \idxt *vtxdist, \idxt *xadj, \idxt *adjncy, \idxt *vwgt, \idxt *vsize, \idxt *adjwgt, 
+\\\>\>
+   \idxt *wgtflag, \idxt *numflag, \idxt *ncon, \idxt *nparts, \realt *tpwgts, \realt *ubvec, 
+\\\>\>
+   \realt *itr, \idxt *options, \idxt *edgecut, \idxt *part, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to balance the work load of a graph that corresponds to an adaptively refined mesh.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[vtxdist]
+       This array describes how the vertices of the graph are distributed among the processors.
+       (See discussion in \secref{sec:format:graph}).
+       Its contents are identical for every processor.
+
+    \item[xadj, adjncy]
+       These store the (local) adjacency structure of the graph at each processor.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[vwgt, adjwgt]
+       These store the weights of the vertices and edges.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[vsize]
+       This array stores the size of the vertices with respect to redistribution costs.
+       Hence, vertices associated with mesh elements that require a lot of memory
+       will have larger corresponding entries in this array.
+       Otherwise, this array is similar to the {\tt vwgt} array.
+       A value of \texttt{NULL} indicates that each vertex has a size of 1.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[wgtflag]
+       This is used to indicate if the graph is weighted. {\em wgtflag} can take one of four values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]   No weights (vwgt and adjwgt are both \texttt{NULL}).
+         \item[1]   Weights on the edges only (vwgt is \texttt{NULL}).
+         \item[2]   Weights on the vertices only (adjwgt is \texttt{NULL}).
+         \item[3]   Weights on both the vertices and edges.
+       \end{Ventry}
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the {\em vtxdist}, {\em xadj},
+       {\em adjncy}, and {\em part} arrays. {\em numflag} can take the following two values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering is assumed that starts from 0
+         \item[1]  Fortran-style numbering is assumed that starts from 1
+       \end{Ventry}
+
+    \item[ncon]
+       This is used to specify the number of weights that each vertex has.
+       It is also the number of balance constraints that must be satisfied.
+
+    \item[nparts]
+       This is used to specify the number of sub-domains that are desired.
+       Note that the number of sub-domains is independent of the number of processors
+       that call this routine.
+
+    \item[tpwgts]
+       An array of size {\tt ncon} $\times$ {\tt nparts} that is used to specify the
+       fraction of vertex weight that should be distributed to each sub-domain for
+       each balance constraint. If all of the sub-domains are to be of the same size
+       for every vertex weight, then each of the {\tt ncon} $\times$ {\tt nparts}
+       elements should be set to a value of 1/{\tt nparts}. If {\tt ncon} is greater
+       than one, the target sub-domain weights for each sub-domain are stored
+       contiguously (similar to the {\tt vwgt} array). Note that the sum of all of
+       the {\tt tpwgts} for a given vertex weight should be one.
+
+    \item[ubvec]
+
+       An array of size {\tt ncon} that is used to specify the imbalance tolerance
+       for each vertex weight, with 1 being perfect balance and {\tt nparts} being
+       perfect imbalance. Each tolerance must be greater than 1.0. A value of 1.05 for each of the {\tt ncon} weights is
+       recommended.
+
+    \item[itr]
+       This parameter describes the ratio of inter-processor communication time
+       compared to data redistribution time. It must be greater than 0.0001 and
+       not greater than 1000000.0. If ITR is set high, a repartitioning with a low edge-cut will be
+       computed. If it is set low, a repartitioning that requires little data
+       redistribution will be computed. Good values for this parameter can be
+       obtained by dividing inter-processor communication time by data redistribution
+       time. Otherwise, a value of 1000.0 is recommended.
+
+    \item[options]
+
+       This is an array of integers that is used to pass additional
+       parameters for the routine. The first element (i.e.,
+       \texttt{options[0]}) can take either the value of \texttt{0} or
+       \texttt{1}. If it is \texttt{0}, then the default values are used,
+       otherwise the remaining three elements of {\tt options} are
+       interpreted as follows:
+
+       \begin{Ventry}{options999}{\tt}
+         \item[options{[1]}]
+
+            This specifies the level of information to be returned during
+            the execution of the algorithm. Its values are identical to
+            those of {\sf ParMETIS\_V3\_PartKway}
+            (\tblref{tbl:dbglvl}). The default value is 0.
+
+         \item[options{[2]}]
+            This is the random number seed for the routine. The default
+            value is 15.
+
+         \item[options{[3]}]
+
+            This specifies whether the sub-domains and processors are
+            coupled or un-coupled. If the number of sub-domains desired
+            (\ie., \texttt{nparts}) and the number of processors that are
+            being used is not the same, then these must be un-coupled.
+            However, if \texttt{nparts} equals the number of processors,
+            these can either be coupled or de-coupled. If sub-domains and
+            processors are coupled, then the initial partitioning will be
+            obtained implicitly from the graph distribution. However, if
+            sub-domains are un-coupled from processors, then the initial
+            partitioning needs to be obtained from the initial values
+            assigned to the \texttt{part} array. 
+            
+            A value of \texttt{PARMETIS\_PSR\_COUPLED} indicates that
+            sub-domains and processors are coupled and a value of
+            \texttt{PARMETIS\_PSR\_UNCOUPLED} indicates that these are
+            de-coupled. 
+            
+            The default value is \texttt{PARMETIS\_PSR\_COUPLED} if {\tt
+            nparts} equals the number of processors and
+            \texttt{PARMETIS\_PSR\_UNCOUPLED} (un-coupled) otherwise. These
+            constants are defined in {\tt parmetis.h}.
+
+
+       \end{Ventry}
+
+    \item[edgecut]
+       Upon successful completion, the sum of the weights of the edges that are cut by
+       the partitioning is written to this parameter. If the edges do not have weights,
+       this is the number of edges that are cut.
+
+    \item[part]
+
+       This is an array of size equal to the number of locally-stored
+       vertices. Upon successful completion the partition vector of the
+       locally-stored vertices is written to this array. (See discussion in
+       \secref{sec:format:output}). If the number of processors is not
+       equal to the number of sub-domains and/or \texttt{options[3]} is set to
+       \texttt{PARMETIS\_PSR\_UNCOUPLED}, then the previously computed
+       partitioning must be passed to the routine as a parameter via this
+       array.
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+\end{description}
+\clearpage
+
+%}}}1
+
+%------------------------------------------------------------------------------
+
+
+%=========================================================================
+\subsection{Partitioning Refinement}
+\label{sec:library:refine}
+
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_RefineKway}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V3\_RefineKway} (
+\\\>\>
+   \idxt *vtxdist, \idxt *xadj, \idxt *adjncy, \idxt *vwgt, \idxt *adjwgt, \idxt *wgtflag, 
+\\\>\>
+   \idxt *numflag, \idxt *ncon, \idxt *nparts, \realt *tpwgts, \realt *ubvec, \idxt *options, 
+\\\>\>
+   \idxt *edgecut, \idxt *part, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to improve the quality of an existing $k$-way partitioning on $p$ processors
+   using the multilevel $k$-way refinement algorithm. The existing partitioning should
+   satisfy the specified load imbalance tolerances (see discussion in \secref{sec:rmetis}).
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[vtxdist]
+       This array describes how the vertices of the graph are distributed among the processors.
+       (See discussion in \secref{sec:format:graph}).
+       Its contents are identical for every processor.
+
+    \item[xadj, adjncy]
+       These store the (local) adjacency structure of the graph at each processor.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[vwgt, adjwgt]
+       These store the weights of the vertices and edges.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[ncon]
+       This is used to specify the number of weights that each vertex has.
+       It is also the number of balance constraints that must be satisfied.
+
+    \item[nparts]
+       This is used to specify the number of sub-domains that are desired.
+       Note that the number of sub-domains is independent of the number of processors
+       that call this routine.
+
+    \item[wgtflag]
+       This is used to indicate if the graph is weighted. {\em wgtflag} can take one of four values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]   No weights (vwgt and adjwgt are both \texttt{NULL}).
+         \item[1]   Weights on the edges only (vwgt is \texttt{NULL}).
+         \item[2]   Weights on the vertices only (adjwgt is \texttt{NULL}).
+         \item[3]   Weights on both the vertices and edges.
+       \end{Ventry}
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the {\em vtxdist}, {\em xadj},
+       {\em adjncy}, and {\em part} arrays. {\em numflag} can take the following two values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering is assumed that starts from 0
+         \item[1]  Fortran-style numbering is assumed that starts from 1
+       \end{Ventry}
+
+    \item[tpwgts]
+       An array of size {\tt ncon} $\times$ {\tt nparts}
+       that is used to specify the fraction of vertex weight
+       that should be distributed to each sub-domain for each balance constraint.
+       If all of the sub-domains are to be of the same size for every vertex weight,
+       then each of the {\tt ncon} $\times$ {\tt nparts} elements should be set to a value of 1/{\tt nparts}.
+       If {\tt ncon} is greater than 1, the target sub-domain weights for each sub-domain
+       are stored contiguously (similar to the {\tt vwgt} array).
+       Note that the sum of all of the {\tt tpwgts} for a given vertex weight should be one.
+
+    \item[ubvec]
+       An array of size {\tt ncon}
+       that is used to specify the imbalance tolerance for each vertex weight,
+       with 1 being perfect balance and {\tt nparts} being perfect imbalance.
+       Each tolerance must be greater than 1.0. A value of 1.05 for each of the {\tt ncon} weights is recommended.
+
+    \item[options]
+       This is an array of integers that is used to pass parameters to the routine.
+       Their meanings are identical to those of {\sf ParMETIS\_V3\_AdaptiveRepart}.
+
+    \item[edgecut]
+       Upon successful completion, the sum of the weights of the edges that are cut by
+       the partitioning is written to this parameter. If the edges do not have weights,
+       this is the number of edges that are cut.
+
+    \item[part]
+       This is an array of size equal to the number of locally-stored vertices.
+       Upon successful completion the partition vector of the locally-stored vertices
+       is written to this array.
+       (See discussion in \secref{sec:format:output}).
+       If the number of processors is not equal to the number of sub-domains and/or
+       options{[3]} is set to PARMETIS\_PSR\_UNCOUPLED, then the previously computed
+       partitioning must be passed to the routine as a parameter via this array.
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+\end{description}
+\clearpage
+
+%}}}1
+
+
+%=========================================================================
+\subsection{Fill-reducing Orderings}
+\label{sec:library:order}
+
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_NodeND}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V3\_NodeND} (
+\\\>\>
+   \idxt *vtxdist, \idxt *xadj, \idxt *adjncy, \idxt *numflag, \idxt *options, \idxt *order, 
+\\\>\>
+   \idxt *sizes, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to compute a fill-reducing ordering of a sparse matrix
+   using multilevel nested dissection.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[vtxdist]
+       This array describes how the vertices of the graph are distributed among the processors.
+       (See discussion in \secref{sec:format:graph}).
+       Its contents are identical for every processor.
+
+    \item[xadj, adjncy]
+       These store the (local) adjacency structure of the graph at each processor
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the {\em vtxdist}, {\em xadj},
+       {\em adjncy}, and {\em order} arrays. {\em numflag} can take the following two values:
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering is assumed that starts from 0
+         \item[1]  Fortran-style numbering is assumed that starts from 1
+       \end{Ventry}
+
+    \item[options]
+       This is an array of integers that is used to pass parameters to the routine.
+       Their meanings are identical to those of {\sf ParMETIS\_V3\_PartKway}.
+
+    \item[order]
+       This array returns the result of the ordering (described in \secref{sec:format:output}).
+
+    \item[sizes]
+       This array returns the number of nodes for each sub-domain
+       and each separator (described in \secref{sec:format:output}).
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+\end{description}
+\clearpage
+
+%}}}1
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V32\_NodeND}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V32\_NodeND} (
+\\\>\>
+   \idxt *vtxdist, \idxt *xadj, \idxt *adjncy, \idxt *vwgt, \idxt *numflag, \idxt *mtype, 
+\\\>\>
+   \idxt *rtype, \idxt *p\_nseps, \idxt *s\_nseps, \realt *ubfrac, \idxt *seed, \idxt *dbglvl, 
+\\\>\>
+   \idxt *order, \idxt *sizes, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to compute a fill-reducing ordering of a sparse matrix
+   using multilevel nested dissection.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[vtxdist]
+       This array describes how the vertices of the graph are distributed among the processors.
+       (See discussion in \secref{sec:format:graph}).
+       Its contents are identical for every processor.
+
+    \item[xadj, adjncy]
+       These store the (local) adjacency structure of the graph at each processor
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[vwgt]
+       These store the weights of the vertices. A value of \texttt{NULL} indicates that each
+       vertex has unit weight.
+       (See discussion in \secref{sec:format:graph}).
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the {\em vtxdist}, {\em xadj},
+       {\em adjncy}, and {\em order} arrays. The possible values are:
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering is assumed that starts from 0
+         \item[1]  Fortran-style numbering is assumed that starts from 1
+       \end{Ventry}
+
+    \item[mtype]
+       This is used to indicate the scheme to be used for computing the matching.
+       The possible values, defined in \texttt{parmetis.h}, are:
+       \begin{Ventry}{PARMETIS\_MTYPE\_GLOBAL}{\tt}
+         \item[PARMETIS\_MTYPE\_LOCAL]  A local matching scheme is used in which each
+         pair of matched vertices reside on the same processor.
+         \item[PARMETIS\_MTYPE\_GLOBAL]  A global matching scheme is used in which
+         the pairs of matched vertices can reside on different processors. This is 
+         the default value if a \texttt{NULL} value is passed.
+       \end{Ventry}
+
+    \item[rtype]
+       This is used to indicate the separator refinement scheme that will be used.
+       The possible values, defined in \texttt{parmetis.h}, are:
+       \begin{Ventry}{PARMETIS\_SRTYPE\_GREEDY}{\tt}
+         \item[PARMETIS\_SRTYPE\_GREEDY]  Uses a simple greedy refinement algorithm.
+         \item[PARMETIS\_SRTYPE\_2PHASE]  Uses a higher quality refinement algorithm,
+         which is somewhat slower. This is the default value if a
+\texttt{NULL} value is passed.
+       \end{Ventry}
+
+    \item[p\_nseps]
+       Specifies the number of different separators that will be computed during each
+       bisection at the first $\lfloor \log p \rfloor$ levels of the nested dissection
+       (these are computed in parallel among the processors). The bisection that
+       achieves the smallest separator is selected. The default value is 1 (when
+       \texttt{NULL} is supplied), but values greater than 1 can lead to better quality
+       orderings. However, this is a time-quality trade-off.
+
+    \item[s\_nseps]
+       Specifies the number of different separators that will be computed during each
+       of the bisections at the remaining levels of the nested dissection (when
+       the matrix has been divided among the processors and each processor proceeds
+       independently to order its portion of the matrix). The bisections that achieve
+       the smallest separator are selected. The default value is 1 (when
+\texttt{NULL} is
+       supplied), but values greater than 1 can lead to better quality orderings.
+       However, this is a time-quality trade-off.
+
+    \item[ubfrac]
+       This value indicates how unbalanced the two partitions are allowed to get
+       during each bisection at the first $\lfloor \log p \rfloor$ levels of the nested
+       dissection. The default value (when \texttt{NULL} is supplied) is
+       1.10, but higher values (typical ranges 1.05--1.25) can lead to smaller
+       separators. 
+       
+    \item[seed]
+       This is the seed for the random number generator. When \texttt{NULL} is supplied, a
+       default seed is used.
+
+    \item[dbglvl]
+       This specifies the level of information to be returned during the execution of
+       the algorithm. This is identical to the \texttt{options[1]} parameter of the
+       other routines. When \texttt{NULL} is supplied, a value of 0 is used.
+
+
+    \item[order]
+       This array returns the result of the ordering (described in \secref{sec:format:output}).
+
+    \item[sizes]
+       This array returns the number of nodes for each sub-domain
+       and each separator (described in \secref{sec:format:output}).
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+\end{description}
+\clearpage
+%}}}1
+
+
+%=========================================================================
+\subsection{Mesh to Graph Translation}
+\label{sec:library:mesh2dual}
+
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}ParMETIS\_V3\_Mesh2Dual}
+\begin{tabbing}
+\hspace{.25in} \= \hspace{.6in} \=\\
+\texttt{int} 
+{\sf\bf ParMETIS\_V3\_Mesh2Dual} (
+\\\>\>
+    \idxt *elmdist, \idxt *eptr, \idxt *eind, \idxt *numflag, \idxt *ncommonnodes,
+\\\>\>
+    \idxt **xadj, \idxt **adjncy, MPI\_Comm *comm
+\\\>)
+\end{tabbing}
+%{{{1
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This routine is used to construct a distributed graph given a distributed mesh.
+   It can be used in conjunction with other routines in the \parmetis library.
+   The mesh can contain elements of different types.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt}
+  \begin{Lentry}
+    \item[elmdist]
+       This array describes how the elements of the mesh are distributed among the 
+       processors. It is analogous to the {\tt vtxdist} array. Its contents are 
+       identical for every processor. (See discussion in \secref{sec:format:mesh}).
+
+    \item[eptr, eind]
+       These arrays specify the elements that are stored locally at each processor.
+       (See discussion in \secref{sec:format:mesh}).
+
+    \item[numflag]
+       This is used to indicate the numbering scheme that is used for the
+       {\em elmdist}, {\em eptr}, {\em eind}, {\em xadj}, and {\em adjncy} arrays.
+       {\em numflag} can take one of two values:
+
+       \begin{Ventry}{9}{\tt}
+         \item[0]  C-style numbering that starts from 0.
+         \item[1]  Fortran-style numbering that starts from 1.
+       \end{Ventry}
+
+    \item[ncommonnodes]
+       This parameter determines the degree of connectivity among the vertices in the dual
+       graph. Specifically, an edge is placed between any two elements if and only if they
+       share at least this many nodes. This value should be greater than 0, and for most 
+       meshes a value of two will create reasonable dual graphs. However, depending on the
+       type of elements in the mesh, values greater than 2 may also be valid choices.
+       For example, for meshes containing only triangular, tetrahedral, hexahedral, or 
+       rectangular elements, this parameter can be set to two, three, four, or two,
+       respectively.
+
+       Note that setting this parameter to a small value will increase the number of edges
+       in the resulting dual graph and the corresponding partitioning time.
+
+    \item[xadj, adjncy]
+       Upon the successful completion of the routine, pointers to the constructed {\tt xadj}
+       and {\tt adjncy} arrays will be written to these parameters.
+       (See discussion in \secref{sec:format:graph}). The calling program
+       is responsible for freeing this memory by calling the \mapi{Free}
+       routine described in \metis' manual.
+
+    \item[comm]
+       This is a pointer to the MPI communicator of the processes that call \parmetis.
+       For most programs this will point to {\tt MPI\_COMM\_WORLD}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_MEMORY}{\tt} 
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR]         Indicates some other type of error.
+   \end{Ventry}
+
+\item[{\bf\sf Note}]\mbox{}\\
+  This routine can be used in conjunction with \parTHREEkmetis, \parTHREEgkmetis, or \parTHREEametis.
+  It typically runs in half the time required by \parTHREEkmetis.
+\end{description}
+\clearpage
+
+%}}}1
+
+%******************************************************************************
+\section{Restrictions \& Limitations}
+\label{sec:limitations}
+%******************************************************************************
+%{{{1
+
+The following is a list of restrictions and limitations imposed by the current
+release of \parmetis. Note that these restrictions are on top of any other
+restrictions described with each API function.
+
+\begin{enumerate}
+%
+\item
+%
+  The graph must be initially distributed among the processors such that each
+  processor has at least one vertex. Substantially better performance will be
+  achieved if the vertices are distributed so that each processor gets an equal
+  number of vertices.
+  
+\item
+% 
+  The routines must be called by at least two processors. That is, \parmetis
+  cannot be used on a single processor. If you need to partition on a single
+  processor use \metis.
+
+\item
+%
+  \parTHREEkmetis, \parTHREEgkmetis, and \parTHREEmmetis switch to a purely serial
+  implementation (via a call to the corresponding \metis' routine) when any of the
+  following conditions is met: (i) the graph contains less than 10000 vertices,
+  (ii) the graph contains no edges, or (iii) the number of vertices in the graph is
+  less than $20\times p$, where $p$ is the number of processors. In this case, the
+  {\tt ubvec} parameter is not used. Instead, the load imbalance tolerance is the
+  default value of \metis' $k$-way partitioning routine, which is 1.03.
+
+\end{enumerate}
+
+%}}}1
+
+%******************************************************************************
+\section{Hardware \& Software Requirements, and Contact Information}
+\label{sec:requirements}
+%******************************************************************************
+%{{{1
+
+\parmetis is written in C (C99) and uses MPI for inter-processor
+communication. Instructions on how to build \parmetis are available in the
+{\tt BUILD.txt} file. In the directory called {\tt graphs}, you will find
+some graphs that can be used to test \parmetis using the testing programs
+that are built with \parmetis. For example, the following command tests the
+partitioning, refinement, and repartitioning routines on four processors:
+\begin{verbatim}
+  mpirun -np 4 pm_ptest graphs/rotor.graph graphs/rotor.graph.xyz
+\end{verbatim}
+
+\parmetis requires the \metis and GKlib libraries. These are separate packages that
+must be built and installed before \parmetis. They are available at
+\href{https://github.com/KarypisLab/METIS}{https://github.com/KarypisLab/METIS} and
+\href{https://github.com/KarypisLab/GKlib}{https://github.com/KarypisLab/GKlib}.
+In order to use \parmetis in your application you need to link your program with all
+three libraries in the following order: {\tt libparmetis.a}, {\tt libmetis.a}, and
+{\tt libGKlib.a}.
+
+\parmetis has been extensively tested on a number of different parallel computers.
+However, even though \parmetis contains no known bugs, this does not mean that all
+of its bugs have been found and fixed. If you have any problems, please send email
+to \href{mailto:karypis@cs.umn.edu}{karypis@cs.umn.edu} with a brief description 
+of the problem.
+
+%}}}1
+
+%******************************************************************************
+\section{Copyright \& License Notice}
+\label{sec:license}
+%******************************************************************************
+%{{{1
+
+\parmetis is copyrighted by the Regents of the University of Minnesota. It can be
+freely used for educational and research purposes by non-profit institutions and US
+government agencies only. Other organizations are allowed to use \parmetis only for
+evaluation purposes, and any further uses will require prior approval. The software
+may not be sold or redistributed without prior approval. One may make copies of the
+software for their use provided that the copies, are not sold or distributed, are
+used under the same terms and conditions.
+
+As unestablished research software, this code is provided on an ``as is'' basis
+without warranty of any kind, either expressed or implied. The downloading, or
+executing any part of this software constitutes an implicit agreement to these terms.
+These terms and conditions are subject to change at any time without prior notice.
+
+
+
+%}}}1
+
+%*************************************************************************
+{
+\small
+\bibliographystyle{plain}
+\bibliography{bib/kirk}
+%\bibliography{/circle/in19/karypis/work/bibliography/all}
+}
+
+\appendix
+
+
+\end{document}
+
